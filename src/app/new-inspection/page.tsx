@@ -20,7 +20,6 @@ import {
   Upload,
   FileText,
   X,
-  Save,
   RotateCcw,
   Activity,
   Gauge,
@@ -116,7 +115,25 @@ function InspectionForm() {
   }
 
   const handleEditValue = (key: string, value: string) => {
-    setEditedData(prev => ({ ...prev, [key]: value }))
+    setEditedData(prev => {
+      const newData = { ...prev, [key]: value };
+      
+      // Auto-update CRC Code for Rabattement (الصيغة: CRC = Base + (Measure * 10))
+      // نعتمد على الفرق بين القيمة الأصلية والمعدلة لتحديث الـ CRC
+      if (key === 'MESURES_0491' || key === 'MESURES_0493') {
+        const crcKey = key.replace('MESURES', 'CRC');
+        const originalValue = parseFloat(parsedData?.[key] || '0');
+        const originalCRC = parseInt(parsedData?.[crcKey] || '0');
+        const newValue = parseFloat(value);
+        
+        if (!isNaN(originalValue) && !isNaN(originalCRC) && !isNaN(newValue)) {
+          const delta = Math.round((newValue - originalValue) * 10);
+          newData[crcKey] = (originalCRC + delta).toString();
+        }
+      }
+      
+      return newData;
+    });
   }
 
   const handleDownloadReports = () => {
@@ -142,32 +159,30 @@ function InspectionForm() {
       if (cleanLine.includes('=')) {
         const [key, val] = cleanLine.split('=');
         const k = key.trim();
+        const editKey = `${currentSection}_${k}`;
 
         // 1. Material & CRC replacement
         if (k === '0320') {
           return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
 
-        // 2. Category P logic
+        // 2. Category P logic (Time update 0494 + Manual Edits for 0491, 0493)
         if (category === 'P') {
-          // Time update 0494
           if (k === '0494') {
             return currentSection === 'CRC' ? `0494=${crcTimestamp}` : `0494=${techTimestamp}`;
           }
-          // Manual edits for P
-          const editKey = `${currentSection}_${k}`;
           if (editedData[editKey] !== undefined) {
             return `${k}=${editedData[editKey]}`;
           }
         }
 
-        // 3. Category F logic (Time updates ONLY)
+        // 3. Category F logic (Times update)
         const fTimeLines = ['1106', '1206', '1135', '1235', '1258', '1007'];
         if (category === 'F' && fTimeLines.includes(k)) {
           return currentSection === 'CRC' ? `${k}=${crcTimestamp}` : `${k}=${techTimestamp}`;
         }
 
-        // 4. Category R logic (NO automatic time update for 0403 as requested)
+        // 4. Category R logic (NO auto-time update for 0403 as requested)
       }
       return line;
     });
