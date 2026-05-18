@@ -15,17 +15,15 @@ import {
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { 
-  BarChart, 
-  Bar, 
+  AreaChart, 
+  Area, 
   XAxis, 
   YAxis, 
   CartesianGrid, 
   Tooltip, 
-  ResponsiveContainer,
-  AreaChart,
-  Area
+  ResponsiveContainer 
 } from "recharts"
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 
 const data = [
   { name: 'Mon', count: 12 },
@@ -36,6 +34,13 @@ const data = [
   { name: 'Sat', count: 10 },
   { name: 'Sun', count: 5 },
 ];
+
+const chartConfig = {
+  count: {
+    label: "Inspections",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig
 
 const stats = [
   { label: 'Total Reports', value: '432', icon: Files, color: 'text-primary' },
@@ -100,7 +105,7 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <div className="h-[300px] w-full">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ChartContainer config={chartConfig}>
                     <AreaChart data={data}>
                       <defs>
                         <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
@@ -124,7 +129,7 @@ export default function DashboardPage() {
                         fill="url(#colorCount)" 
                       />
                     </AreaChart>
-                  </ResponsiveContainer>
+                  </ChartContainer>
                 </div>
               </CardContent>
             </Card>
