@@ -50,7 +50,18 @@ function InspectionForm() {
   const [editedData, setEditedData] = useState<Record<string, string>>({})
   const [library, setLibrary] = useState<any>({ PL: {}, VL1: {}, VL2: {} })
 
-  // استخراج البيانات التقنية من الملف
+  useEffect(() => {
+    setMounted(true)
+    const saved = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}')
+    setLibrary(saved)
+  }, [])
+
+  useEffect(() => {
+    if (mounted && formData.useCurrentTime) {
+      setFormData(prev => ({ ...prev, customTimestamp: formatTechnicalTimestamp(new Date()) }))
+    }
+  }, [mounted, formData.useCurrentTime])
+
   const parsedData = useMemo(() => {
     if (!uploadedFile) return null;
     const content = uploadedFile.content;
@@ -68,46 +79,25 @@ function InspectionForm() {
         return;
       }
 
-      if (cleanLine.includes('=')) {
+      if (currentSection === "MESURES" && cleanLine.includes('=')) {
         const [key, ...valueParts] = cleanLine.split('=');
         const value = valueParts.join('=');
         if (key) {
-          // تخزين المفتاح مع اسم القسم لضمان عدم التداخل
+          data[`${currentSection}_${key.trim()}`] = value.trim();
+        }
+      }
+      
+      // We also might need CRC values to show in editor
+      if (currentSection === "CRC" && cleanLine.includes('=')) {
+        const [key, ...valueParts] = cleanLine.split('=');
+        const value = valueParts.join('=');
+        if (key) {
           data[`${currentSection}_${key.trim()}`] = value.trim();
         }
       }
     });
     return data;
   }, [uploadedFile]);
-
-  useEffect(() => {
-    setMounted(true)
-    const saved = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}')
-    setLibrary(saved)
-  }, [])
-
-  useEffect(() => {
-    if (mounted && formData.useCurrentTime) {
-      setFormData(prev => ({ ...prev, customTimestamp: formatTechnicalTimestamp(new Date()) }))
-    }
-  }, [mounted, formData.useCurrentTime])
-
-  useEffect(() => {
-    if (formData.category && library[protocol] && library[protocol][formData.category]) {
-      const data = library[protocol][formData.category]
-      setFormData(prev => ({
-        ...prev,
-        materialNumber: data.materialNumber,
-        crcNumber: data.crcNumber
-      }))
-    } else if (formData.category) {
-      setFormData(prev => ({
-        ...prev,
-        materialNumber: "",
-        crcNumber: ""
-      }))
-    }
-  }, [formData.category, protocol, library])
 
   const handleResetForm = () => {
     setFormData({
@@ -121,40 +111,7 @@ function InspectionForm() {
     setUploadedFile(null)
     setEditedData({})
     if (fileInputRef.current) fileInputRef.current.value = ""
-    toast({
-      description: "تمت إعادة تعيين الحقول.",
-    })
   }
-
-  const handleSaveToLibrary = () => {
-    if (!formData.materialNumber || !formData.crcNumber || !formData.category) {
-      toast({
-        variant: "destructive",
-        title: "بيانات ناقصة",
-        description: "يرجى اختيار الصنف وإدخال رقم المتيريال والـ CRC أولاً.",
-      })
-      return
-    }
-
-    const updatedLibrary = { ...library }
-    if (!updatedLibrary[protocol]) updatedLibrary[protocol] = {}
-    
-    updatedLibrary[protocol][formData.category] = {
-      materialNumber: formData.materialNumber,
-      crcNumber: formData.crcNumber,
-      updatedAt: new Date().toISOString()
-    }
-
-    localStorage.setItem('tech_forge_library_v4', JSON.stringify(updatedLibrary))
-    setLibrary(updatedLibrary)
-    
-    toast({
-      title: "تم الحفظ",
-      description: `تم حفظ بيانات الصنف ${formData.category} في المكتبة.`,
-    })
-  }
-
-  const isFormValid = formData.category !== "" && formData.materialNumber !== "" && formData.crcNumber !== ""
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -163,20 +120,10 @@ function InspectionForm() {
       reader.onload = (event) => {
         const content = event.target?.result as string
         setUploadedFile({ name: file.name, content })
-        setEditedData({}) // تصغير التعديلات السابقة عند رفع ملف جديد
-        toast({
-          title: "تم رفع الملف",
-          description: "تم استخراج المعطيات الفنية بنجاح.",
-        })
+        setEditedData({})
       }
       reader.readAsText(file)
     }
-  }
-
-  const handleRemoveFile = () => {
-    setUploadedFile(null)
-    setEditedData({})
-    if (fileInputRef.current) fileInputRef.current.value = ""
   }
 
   const handleEditValue = (key: string, value: string) => {
@@ -186,87 +133,62 @@ function InspectionForm() {
   const handleDownloadReports = () => {
     const techTimestamp = formData.useCurrentTime ? formatTechnicalTimestamp(new Date()) : formData.customTimestamp
     const crcTimestamp = formatCRCTimestamp(techTimestamp)
-    let finalContent = ""
-    let fileName = ""
     const category = formData.category
 
-    if (uploadedFile) {
-      let content = uploadedFile.content
-      const lines = content.split(/\r?\n/);
-      let currentSection = "";
+    if (!uploadedFile) return;
 
-      const updatedLines = lines.map(line => {
-        const cleanLine = line.trim();
-        if (!cleanLine) return line;
+    const lines = uploadedFile.content.split(/\r?\n/);
+    let currentSection = "";
 
-        const sectionMatch = cleanLine.match(/^\[(.*)\]$/);
-        if (sectionMatch) {
-          currentSection = sectionMatch[1].trim().toUpperCase();
-          return line;
+    const updatedLines = lines.map(line => {
+      const cleanLine = line.trim();
+      if (!cleanLine) return line;
+
+      const sectionMatch = cleanLine.match(/^\[(.*)\]$/);
+      if (sectionMatch) {
+        currentSection = sectionMatch[1].trim().toUpperCase();
+        return line;
+      }
+
+      if (cleanLine.includes('=')) {
+        const [key, val] = cleanLine.split('=');
+        const k = key.trim();
+
+        // 1. Material & CRC replacement
+        if (k === '0320') {
+          return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
 
-        if (cleanLine.includes('=')) {
-          const [key, val] = cleanLine.split('=');
-          const k = key.trim();
-
-          // 1. استبدال رقم الماتيريال والـ CRC
-          if (k === '0320') {
-            return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
-          }
-
-          // 2. معالجة التوقيت بناءً على الصنف والقسم
-          if (category === 'P' && k === '0494') {
+        // 2. Category P logic (0494, 0491, 0493)
+        if (category === 'P') {
+          if (k === '0494') {
             return currentSection === 'CRC' ? `0494=${crcTimestamp}` : `0494=${techTimestamp}`;
           }
-          if (category === 'R' && k === '0403') {
-            return currentSection === 'CRC' ? `0403=${crcTimestamp}` : `0403=${techTimestamp}`;
-          }
-          if (category === 'F' && ['1106', '1206', '1135', '1235', '1258', '1007'].includes(k)) {
-            return currentSection === 'CRC' ? `${k}=${crcTimestamp}` : `${k}=${techTimestamp}`;
-          }
-
-          // 3. تطبيق التعديلات اليدوية من الواجهة (الصنف P)
           const editKey = `${currentSection}_${k}`;
           if (editedData[editKey]) {
             return `${k}=${editedData[editKey]}`;
           }
         }
-        return line;
-      });
 
-      finalContent = updatedLines.join('\n');
-      fileName = uploadedFile.name;
-    } else {
-      // توليد ملف تجريبي في حال عدم وجود ملف مرفوع
-      const mockData: any = {
-        protocol: formData.protocol,
-        vehicle: {
-          make: "Forge",
-          model: "Auto",
-          vin: "GEN-" + Math.random().toString(36).substring(7).toUpperCase(),
-          year: 2024,
-          odometer: 0,
-          vehicleType: "car",
-          materialNumber: formData.materialNumber,
-          crcNumber: formData.crcNumber,
-        },
-        inspectionDate: new Date().toISOString(),
-        inspectorName: "Tech Forge",
-        inspectionItems: [],
-        overallCondition: `Generated for ${formData.category}`,
+        // 3. Category F logic (6 specific lines)
+        const fLines = ['1106', '1206', '1135', '1235', '1258', '1007'];
+        if (category === 'F' && fLines.includes(k)) {
+          return currentSection === 'CRC' ? `${k}=${crcTimestamp}` : `${k}=${techTimestamp}`;
+        }
+
+        // Note: Category R (0403) modification is now cancelled as per user request
       }
-      const { fileName: genName, content: genContent } = generateInspectionFile(category.toLowerCase() as any, mockData)
-      finalContent = genContent
-      fileName = genName
-    }
+      return line;
+    });
 
-    downloadFile(fileName, finalContent)
+    downloadFile(uploadedFile.name, updatedLines.join('\n'))
     toast({
-      title: "تم استخراج التقرير",
-      description: `تم تحميل ملف الصنف ${category} بنجاح.`,
+      title: "تم التحميل",
+      description: `تم استخراج ملف الصنف ${category} بنجاح.`,
     })
   }
 
+  const isFormValid = formData.category !== "" && formData.materialNumber !== "" && formData.crcNumber !== ""
   const categories = ['R', 'S', 'F', 'P', 'G', 'O']
 
   return (
@@ -347,7 +269,7 @@ function InspectionForm() {
                           <FileText className="h-5 w-5 text-primary" />
                           <span className="font-bold text-slate-700 text-xs truncate max-w-[150px]">{uploadedFile.name}</span>
                         </div>
-                        <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="h-8 w-8 text-slate-400 hover:text-destructive">
+                        <Button variant="ghost" size="icon" onClick={() => setUploadedFile(null)} className="h-8 w-8 text-slate-400 hover:text-destructive">
                           <X className="h-4 w-4" />
                         </Button>
                       </div>
@@ -356,12 +278,7 @@ function InspectionForm() {
 
                   <div className="space-y-4 pt-4 border-t border-slate-100">
                     <div className="space-y-2">
-                      <div className="flex justify-between items-center">
-                        <Label htmlFor="material" className="text-sm font-bold text-slate-700">رقم المتيريال</Label>
-                        <Button variant="ghost" size="sm" onClick={handleSaveToLibrary} className="text-primary text-xs font-bold h-7 gap-1">
-                          <Save className="h-3 w-3" /> حفظ
-                        </Button>
-                      </div>
+                      <Label htmlFor="material" className="text-sm font-bold text-slate-700">رقم المتيريال</Label>
                       <Input id="material" value={formData.materialNumber} onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} className="h-10 font-mono" />
                     </div>
                     <div className="space-y-2">
@@ -376,15 +293,12 @@ function InspectionForm() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Clock className="h-4 w-4 text-primary" />
-                        <span className="text-xs font-bold text-slate-700">وقت التقرير الفني</span>
+                        <span className="text-xs font-bold text-slate-700">تحكم في التوقيت</span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-slate-400 font-bold">الوقت الحالي</span>
-                        <Switch 
-                          checked={formData.useCurrentTime} 
-                          onCheckedChange={(checked) => setFormData({...formData, useCurrentTime: checked})}
-                        />
-                      </div>
+                      <Switch 
+                        checked={formData.useCurrentTime} 
+                        onCheckedChange={(checked) => setFormData({...formData, useCurrentTime: checked})}
+                      />
                     </div>
                     {!formData.useCurrentTime && (
                       <Input 
@@ -396,13 +310,13 @@ function InspectionForm() {
                     )}
                     {formData.useCurrentTime && mounted && (
                       <div className="text-center font-mono text-[10px] text-primary bg-primary/5 py-1 rounded-lg">
-                        {formData.customTimestamp || formatTechnicalTimestamp(new Date())}
+                        {formatTechnicalTimestamp(new Date())}
                       </div>
                     )}
                   </div>
 
-                  <Button onClick={handleDownloadReports} disabled={!isFormValid} className="w-full h-12 text-lg font-black rounded-xl shadow-lg">
-                    <Download className="mr-2 h-5 w-5" /> {uploadedFile ? "تعديل وتحميل التقرير" : "تحميل التقرير"}
+                  <Button onClick={handleDownloadReports} disabled={!isFormValid || !uploadedFile} className="w-full h-12 text-lg font-black rounded-xl shadow-lg">
+                    <Download className="mr-2 h-5 w-5" /> تعديل وتحميل التقرير
                   </Button>
                 </CardFooter>
               </Card>
@@ -412,31 +326,26 @@ function InspectionForm() {
               <Card className="border-none shadow-xl overflow-hidden rounded-3xl bg-[#fdfdf3] border border-[#e6e6c8] min-h-[600px] w-full">
                 <CardHeader className="bg-[#e9e9d1] border-b border-[#d1d1b5] p-4 flex flex-row items-center justify-between">
                   <CardTitle className="text-sm font-black text-[#6d6d45] flex items-center gap-2 uppercase tracking-tighter">
-                    <Activity className="h-4 w-4" /> Technical Insights & Editing
+                    <Activity className="h-4 w-4" /> Technical Insights & Live Editor
                   </CardTitle>
-                  {uploadedFile && (
-                    <Badge variant="outline" className="bg-[#6d6d45] text-white border-none text-[10px]">
-                      LIVE EDITOR: {uploadedFile.name}
-                    </Badge>
-                  )}
                 </CardHeader>
                 <CardContent className="p-6 space-y-8 text-[11px] font-medium text-[#5c5c3d]">
                   {!parsedData ? (
                     <div className="flex flex-col items-center justify-center py-40 text-[#b5b58c]">
                       <Gauge className="h-16 w-16 mb-4 opacity-20" />
-                      <p className="font-bold text-lg">يرجى رفع ملف لاستخراج المعطيات الفنية وتعديلها</p>
+                      <p className="font-bold text-lg">يرجى رفع ملف لبدء التعديل</p>
                     </div>
                   ) : (
                     <div className="space-y-10 animate-in fade-in duration-500">
-                      {/* Section P - Editable */}
+                      {/* P Category Section - Editable */}
                       <div className="bg-white/50 p-6 rounded-2xl border border-[#e6e6c8] space-y-4">
                         <p className="font-black border-b border-[#e6e6c8] pb-2 text-[#6d6d45] flex justify-between items-center">
-                          <span className="flex items-center gap-2"><Edit3 className="h-4 w-4" /> Rabattement (P) - OG / OD Editor</span>
-                          <span className="text-[10px] bg-[#6d6d45] text-white px-2 py-0.5 rounded">EDITABLE</span>
+                          <span className="flex items-center gap-2"><Edit3 className="h-4 w-4" /> Rabattement (P) - Editor</span>
+                          <span className="text-[10px] bg-[#6d6d45] text-white px-2 py-0.5 rounded uppercase">Section [MESURES]</span>
                         </p>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                           <div className="space-y-3">
-                            <Label className="text-[10px] font-bold text-[#8e8e63]">OG (%) [0491]</Label>
+                            <Label className="text-[10px] font-bold text-[#8e8e63]">OG (0491)</Label>
                             <div className="flex gap-2">
                               <Input 
                                 value={editedData['MESURES_0491'] ?? parsedData['MESURES_0491'] ?? '-'} 
@@ -454,7 +363,7 @@ function InspectionForm() {
                             </div>
                           </div>
                           <div className="space-y-3">
-                            <Label className="text-[10px] font-bold text-[#8e8e63]">OD (%) [0493]</Label>
+                            <Label className="text-[10px] font-bold text-[#8e8e63]">OD (0493)</Label>
                             <div className="flex gap-2">
                               <Input 
                                 value={editedData['MESURES_0493'] ?? parsedData['MESURES_0493'] ?? '-'} 
@@ -474,22 +383,8 @@ function InspectionForm() {
                         </div>
                       </div>
 
-                      {/* Other sections (Read-only for now or semi-editable) */}
+                      {/* Displaying other data */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                         {/* Opacimetre */}
-                         <div className="space-y-2">
-                            <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Opacimètre (O)</p>
-                            <div className="grid grid-cols-4 gap-2">
-                              {['0533', '0534', '0535', '0536', '0537', '0538', '0539'].map(k => (
-                                <div key={k} className="flex flex-col">
-                                  <span className="text-[8px] opacity-60">{k}</span>
-                                  <span className="bg-white border border-[#d1d1b5] px-1 py-1 text-center font-bold">{parsedData[`MESURES_${k}`] || '-'}</span>
-                                </div>
-                              ))}
-                            </div>
-                         </div>
-
-                         {/* Ripage */}
                          <div className="space-y-2">
                             <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Ripage (R)</p>
                             <div className="flex items-center gap-4">
@@ -498,7 +393,7 @@ function InspectionForm() {
                                 <div className="bg-white border border-[#d1d1b5] py-2 text-center font-black text-lg">{parsedData['MESURES_0401'] || '-'}</div>
                               </div>
                               <div className="flex-1">
-                                <span className="text-[8px] opacity-60">0403 (Time)</span>
+                                <span className="text-[8px] opacity-60">0403 (Read Only)</span>
                                 <div className="bg-slate-50 border border-[#d1d1b5] py-2 text-center text-[10px] font-mono truncate px-1">
                                   {parsedData['MESURES_0403'] || '-'}
                                 </div>
@@ -506,33 +401,6 @@ function InspectionForm() {
                             </div>
                          </div>
                       </div>
-
-                      <div className="space-y-4">
-                        <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Freinage & Suspension (F/S)</p>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                           <div className="space-y-2">
-                              <p className="text-[9px] font-bold opacity-50">Vertical Forces (AV/AR)</p>
-                              <div className="flex gap-2">
-                                <div className="flex-1 bg-white border p-1 text-center">AV: {parsedData['MESURES_0422'] || '-'}</div>
-                                <div className="flex-1 bg-white border p-1 text-center">AR: {parsedData['MESURES_0425'] || '-'}</div>
-                              </div>
-                           </div>
-                           <div className="space-y-2">
-                              <p className="text-[9px] font-bold opacity-50">Efficiency %</p>
-                              <div className="bg-[#6d6d45] text-white p-2 rounded-lg text-center font-black text-xl">
-                                {parsedData['MESURES_0426'] || '-'} %
-                              </div>
-                           </div>
-                           <div className="space-y-2">
-                              <p className="text-[9px] font-bold opacity-50">Suspension Dissymétrie</p>
-                              <div className="flex flex-col gap-1">
-                                <div className="bg-white border p-1 flex justify-between"><span>AV:</span> <span>{parsedData['MESURES_0412'] || '-'}%</span></div>
-                                <div className="bg-white border p-1 flex justify-between"><span>AR:</span> <span>{parsedData['MESURES_0415'] || '-'}%</span></div>
-                              </div>
-                           </div>
-                        </div>
-                      </div>
-
                     </div>
                   )}
                 </CardContent>
