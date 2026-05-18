@@ -23,7 +23,7 @@ export default function DashboardPage() {
         </header>
 
         <main className="flex flex-col items-center justify-center min-h-[calc(100vh-64px)] p-6 bg-slate-50/50">
-          <div className="max-w-4xl w-full text-center space-y-12">
+          <div className="w-full px-6 text-center space-y-12">
             <div className="space-y-4">
               <h2 className="text-4xl font-extrabold tracking-tight text-slate-900">إختر نوع الفحص الفني</h2>
               <p className="text-lg text-muted-foreground">يرجى اختيار البروتوكول المناسب لبدء عملية إصدار التقرير الفني للمركبة.</p>

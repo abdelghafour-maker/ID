@@ -257,7 +257,7 @@ function InspectionForm() {
           </div>
         </header>
 
-        <main className="p-6 max-w-6xl mx-auto w-full space-y-8">
+        <main className="p-6 w-full space-y-8">
           <div className="text-center w-full pt-4">
             <div className="bg-primary p-4 rounded-2xl inline-block mb-4 shadow-xl">
               <Car className="h-10 w-10 text-white" />
@@ -269,7 +269,7 @@ function InspectionForm() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-5 space-y-6">
+            <div className="lg:col-span-4 space-y-6">
               <Card className="border-none shadow-2xl overflow-hidden rounded-3xl bg-white">
                 <CardHeader className="bg-slate-900 text-white p-6">
                   <CardTitle className="text-lg font-bold flex items-center gap-2">
@@ -382,7 +382,7 @@ function InspectionForm() {
               </Card>
             </div>
 
-            <div className="lg:col-span-7">
+            <div className="lg:col-span-8">
               <Card className="border-none shadow-xl overflow-hidden rounded-3xl bg-[#fdfdf3] border border-[#e6e6c8] h-full">
                 <CardHeader className="bg-[#e9e9d1] border-b border-[#d1d1b5] p-4 flex flex-row items-center justify-between">
                   <CardTitle className="text-sm font-black text-[#6d6d45] flex items-center gap-2 uppercase tracking-tighter">
@@ -407,7 +407,7 @@ function InspectionForm() {
                           <span>Opacimètre</span>
                           <span className="text-[9px] opacity-50">Cat. O</span>
                         </p>
-                        <div className="grid grid-cols-4 gap-2">
+                        <div className="grid grid-cols-4 md:grid-cols-7 gap-2">
                           <div className="flex items-center gap-1"><span>1er</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0533'] || '-'}</span></div>
                           <div className="flex items-center gap-1"><span>2ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0534'] || '-'}</span></div>
                           <div className="flex items-center gap-1"><span>3ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0535'] || '-'}</span></div>
@@ -423,7 +423,7 @@ function InspectionForm() {
                           <span>Frein de service & Stationnement</span>
                           <span className="text-[9px] opacity-50">Cat. F</span>
                         </p>
-                        <div className="grid grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           <div className="space-y-1">
                             <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">Forces verticales</div>
                             <div className="flex justify-between"><span>AV</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0422'] || '-'}</span> <span>AR</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0425'] || '-'}</span></div>
@@ -449,7 +449,7 @@ function InspectionForm() {
                           <span>Suspension</span>
                           <span className="text-[9px] opacity-50">Cat. S</span>
                         </p>
-                        <div className="grid grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           <div className="space-y-1">
                             <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">Efficacité (%)</div>
                             <div className="flex justify-between"><span>AVG</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0410'] || '-'}</span> <span>AVD</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0413'] || '-'}</span></div>
@@ -468,7 +468,7 @@ function InspectionForm() {
                           <span>Rabattement feux de croisement</span>
                           <span className="text-[9px] opacity-50">Cat. P</span>
                         </p>
-                        <div className="grid grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                           <div className="space-y-1">
                             <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">OG (%) [0491]</div>
                             <div className="bg-white border px-2 py-1 text-center font-bold text-sm">{parsedData['0491'] || '-'}</div>

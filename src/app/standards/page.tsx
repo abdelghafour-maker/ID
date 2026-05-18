@@ -79,7 +79,7 @@ export default function StandardsPage() {
           </div>
         </header>
 
-        <main className="p-6 max-w-5xl mx-auto w-full">
+        <main className="p-6 w-full">
           <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <h1 className="text-3xl font-black text-slate-900">مكتبة الأصناف والمعايير</h1>
