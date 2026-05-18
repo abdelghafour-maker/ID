@@ -429,38 +429,18 @@ function InspectionForm() {
                           <span>Rabattement feux de croisement</span>
                           <span className="text-[9px] opacity-50">Cat. P</span>
                         </p>
-                        <div className="grid grid-cols-4 gap-3">
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-[#8e8e63]">0485</span>
-                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0485'] || '-'}</span>
+                        <div className="grid grid-cols-3 gap-6">
+                          <div className="space-y-1">
+                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">OG (%)</div>
+                            <div className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0405'] || '-'}</div>
                           </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-[#8e8e63]">0490</span>
-                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0490'] || '-'}</span>
+                          <div className="space-y-1">
+                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">OD (%)</div>
+                            <div className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0406'] || '-'}</div>
                           </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-[#8e8e63]">0491</span>
-                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0491'] || '-'}</span>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-[#8e8e63]">0492</span>
-                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0492'] || '-'}</span>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-[#8e8e63]">0493</span>
-                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0493'] || '-'}</span>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-[#8e8e63]">0494</span>
-                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0494'] || '-'}</span>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-[#8e8e63]">0495</span>
-                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0495'] || '-'}</span>
-                          </div>
-                          <div className="flex flex-col gap-1">
-                            <span className="text-[9px] text-[#8e8e63]">0499</span>
-                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0499'] || '-'}</span>
+                          <div className="space-y-1">
+                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">Moyenne (%)</div>
+                            <div className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0407'] || '-'}</div>
                           </div>
                         </div>
                       </div>
