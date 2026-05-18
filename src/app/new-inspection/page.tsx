@@ -35,6 +35,7 @@ function InspectionForm() {
   const protocol = searchParams.get("protocol") || "VL1"
   const fileInputRef = useRef<HTMLInputElement>(null)
   
+  const [mounted, setMounted] = useState(false)
   const [formData, setFormData] = useState({
     protocol: protocol,
     materialNumber: "",
@@ -78,16 +79,17 @@ function InspectionForm() {
   }, [uploadedFile]);
 
   useEffect(() => {
+    setMounted(true)
     const saved = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}')
     setLibrary(saved)
   }, [])
 
-  // تحديث التوقيت الافتراضي عند فتح الصفحة
+  // تحديث التوقيت الافتراضي عند فتح الصفحة أو تغيير خيار الوقت
   useEffect(() => {
-    if (formData.useCurrentTime) {
+    if (mounted && formData.useCurrentTime) {
       setFormData(prev => ({ ...prev, customTimestamp: formatTechnicalTimestamp(new Date()) }))
     }
-  }, [formData.useCurrentTime])
+  }, [mounted, formData.useCurrentTime])
 
   // جلب البيانات تلقائياً عند تغيير الصنف
   useEffect(() => {
@@ -114,7 +116,7 @@ function InspectionForm() {
       crcNumber: "",
       category: "",
       useCurrentTime: true,
-      customTimestamp: formatTechnicalTimestamp(new Date())
+      customTimestamp: mounted ? formatTechnicalTimestamp(new Date()) : ""
     })
     setUploadedFile(null)
     if (fileInputRef.current) fileInputRef.current.value = ""
@@ -189,6 +191,10 @@ function InspectionForm() {
           const isCRC = content.indexOf('[CRC]') !== -1 && content.indexOf(line) > content.indexOf('[CRC]');
           return isCRC ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
+        // استبدال الوقت في الصنف P لكلا القسمين
+        if (category === 'P' && cleanLine.startsWith('0494=')) {
+          return `0494=${techTimestamp}`;
+        }
         return line;
       });
       content = updatedLines.join('\n');
@@ -200,7 +206,6 @@ function InspectionForm() {
         content = content.replace(/(0450=)(.*)/g, `$1${techTimestamp}`)
         content = content.replace(/(0468=)(.*)/g, `$1${techTimestamp}`)
       } else if (category === 'O') content = content.replace(/(0543=)(.*)/g, `$1${techTimestamp}`)
-      else if (category === 'P') content = content.replace(/(0494=)(.*)/g, `$1${techTimestamp}`)
 
       finalContent = content
       fileName = uploadedFile.name
@@ -341,7 +346,6 @@ function InspectionForm() {
                 </CardContent>
 
                 <CardFooter className="p-6 bg-slate-50 border-t border-slate-100 flex flex-col gap-4">
-                  {/* قسم التحكم في الوقت التقني */}
                   <div className="w-full bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
@@ -364,9 +368,9 @@ function InspectionForm() {
                         className="h-9 font-mono text-center text-xs"
                       />
                     )}
-                    {formData.useCurrentTime && (
+                    {formData.useCurrentTime && mounted && (
                       <div className="text-center font-mono text-[10px] text-primary bg-primary/5 py-1 rounded-lg">
-                        {formatTechnicalTimestamp(new Date())}
+                        {formData.customTimestamp || formatTechnicalTimestamp(new Date())}
                       </div>
                     )}
                   </div>
