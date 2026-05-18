@@ -8,12 +8,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { 
   Trash2, 
-  Settings2, 
   Layers, 
   Hash, 
   Binary,
   Search,
-  BookOpen
+  BookOpen,
+  Tag
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { useToast } from "@/hooks/use-toast"
@@ -57,12 +57,12 @@ export default function StandardsPage() {
           <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
               <h1 className="text-3xl font-black text-slate-900">مكتبة المتيريال والـ CRC</h1>
-              <p className="text-slate-500">إدارة وحذف القيم المحفوظة لكل بروتوكول بشكل مستقل.</p>
+              <p className="text-slate-500">إدارة وحذف القيم المحفوظة. سيتم جلبها تلقائياً عند اختيار الفئة في صفحة الفحص.</p>
             </div>
             <div className="relative w-full md:w-64">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input 
-                placeholder="بحث..." 
+                placeholder="بحث برقم أو تصنيف..." 
                 className="pl-10 h-11 rounded-xl"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -93,10 +93,23 @@ export default function StandardsPage() {
                   {standards[proto]?.length > 0 ? (
                     <div className="divide-y divide-slate-100">
                       {standards[proto]
-                        .filter((s: any) => s.materialNumber.includes(searchTerm) || s.crcNumber.includes(searchTerm))
+                        .filter((s: any) => 
+                          s.materialNumber.includes(searchTerm) || 
+                          s.crcNumber.includes(searchTerm) ||
+                          (s.category && s.category.toLowerCase().includes(searchTerm.toLowerCase()))
+                        )
                         .map((s: any) => (
                         <div key={s.id} className="p-6 flex flex-col sm:flex-row justify-between items-center hover:bg-slate-50 transition-colors gap-4">
                           <div className="flex flex-col sm:flex-row gap-8 w-full sm:w-auto">
+                            <div className="flex items-center gap-3 min-w-[100px]">
+                              <div className="bg-accent/10 p-2 rounded-lg">
+                                <Tag className="h-4 w-4 text-accent" />
+                              </div>
+                              <div>
+                                <p className="text-[10px] text-slate-400 font-bold uppercase">الفئة</p>
+                                <p className="font-black text-primary text-xl">{s.category || '-'}</p>
+                              </div>
+                            </div>
                             <div className="flex items-center gap-3">
                               <div className="bg-primary/10 p-2 rounded-lg">
                                 <Hash className="h-4 w-4 text-primary" />
@@ -107,8 +120,8 @@ export default function StandardsPage() {
                               </div>
                             </div>
                             <div className="flex items-center gap-3">
-                              <div className="bg-accent/10 p-2 rounded-lg">
-                                <Binary className="h-4 w-4 text-accent" />
+                              <div className="bg-amber-100 p-2 rounded-lg">
+                                <Binary className="h-4 w-4 text-amber-700" />
                               </div>
                               <div>
                                 <p className="text-[10px] text-slate-400 font-bold uppercase">CRC No.</p>

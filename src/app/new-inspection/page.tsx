@@ -22,7 +22,8 @@ import {
   FileText,
   X,
   Save,
-  Library
+  Library,
+  Sparkles
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { generateInspectionFile, downloadFile, formatTechnicalTimestamp } from "@/lib/file-generator"
@@ -57,17 +58,36 @@ function InspectionForm() {
     }
   }, [protocol])
 
+  // جلب تلقائي للبيانات عند تغيير الفئة (Category)
+  useEffect(() => {
+    if (formData.category && savedStandards.length > 0) {
+      // البحث عن آخر سجل محفوظ لهذه الفئة في هذا البروتوكول
+      const match = [...savedStandards].reverse().find(s => s.category === formData.category)
+      if (match) {
+        setFormData(prev => ({
+          ...prev,
+          materialNumber: match.materialNumber,
+          crcNumber: match.crcNumber
+        }))
+        toast({
+          title: "تم الجلب التلقائي",
+          description: `تم تعبئة بيانات الفئة ${formData.category} من المكتبة.`,
+        })
+      }
+    }
+  }, [formData.category, savedStandards, toast])
+
   const loadSavedStandards = (proto: string) => {
     const saved = JSON.parse(localStorage.getItem('tech_forge_standards') || '{}')
     setSavedStandards(saved[proto] || [])
   }
 
   const handleSaveToLibrary = () => {
-    if (!formData.materialNumber || !formData.crcNumber) {
+    if (!formData.materialNumber || !formData.crcNumber || !formData.category) {
       toast({
         variant: "destructive",
         title: "بيانات ناقصة",
-        description: "يرجى إدخال رقم المتيريال والـ CRC أولاً.",
+        description: "يرجى اختيار الفئة وإدخال رقم المتيريال والـ CRC أولاً.",
       })
       return
     }
@@ -79,7 +99,8 @@ function InspectionForm() {
       id: Date.now().toString(),
       materialNumber: formData.materialNumber,
       crcNumber: formData.crcNumber,
-      label: `متيريال: ${formData.materialNumber}`
+      category: formData.category,
+      label: `${formData.category} - متيريال: ${formData.materialNumber}`
     }
 
     saved[protocol].push(newEntry)
@@ -88,7 +109,7 @@ function InspectionForm() {
     
     toast({
       title: "تم الحفظ",
-      description: "تم حفظ الإعدادات في المكتبة بنجاح.",
+      description: `تم حفظ إعدادات الفئة ${formData.category} في المكتبة.`,
     })
   }
 
@@ -98,7 +119,8 @@ function InspectionForm() {
       setFormData(prev => ({
         ...prev,
         materialNumber: standard.materialNumber,
-        crcNumber: standard.crcNumber
+        crcNumber: standard.crcNumber,
+        category: standard.category || prev.category
       }))
     }
   }
@@ -215,13 +237,13 @@ function InspectionForm() {
                     <FileDown className="h-6 w-6 text-accent" />
                     بيانات التقرير المطلوب
                   </CardTitle>
-                  <CardDescription className="text-slate-400">قم برفع الملف أو إدخال البيانات مباشرة.</CardDescription>
+                  <CardDescription className="text-slate-400">سيتم جلب البيانات تلقائياً عند اختيار الفئة.</CardDescription>
                 </div>
                 {savedStandards.length > 0 && (
                   <Select onValueChange={handleLoadStandard}>
                     <SelectTrigger className="w-[180px] bg-white/10 border-white/20 text-white font-bold">
                       <Library className="h-4 w-4 mr-2" />
-                      <SelectValue placeholder="اختر من المكتبة" />
+                      <SelectValue placeholder="تبديل يدوي" />
                     </SelectTrigger>
                     <SelectContent>
                       {savedStandards.map((s) => (
@@ -320,13 +342,20 @@ function InspectionForm() {
                       <Save className="h-4 w-4" /> حفظ في المكتبة
                     </Button>
                   </div>
-                  <Input 
-                    id="material" 
-                    placeholder="أدخل الرقم هنا" 
-                    value={formData.materialNumber} 
-                    onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
-                    className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
-                  />
+                  <div className="relative">
+                    <Input 
+                      id="material" 
+                      placeholder="أدخل الرقم هنا" 
+                      value={formData.materialNumber} 
+                      onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
+                      className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
+                    />
+                    {formData.category && savedStandards.some(s => s.category === formData.category) && (
+                      <div className="absolute left-3 top-1/2 -translate-y-1/2">
+                        <Sparkles className="h-5 w-5 text-accent animate-pulse" />
+                      </div>
+                    )}
+                  </div>
                 </div>
                 
                 <div className="space-y-3">
