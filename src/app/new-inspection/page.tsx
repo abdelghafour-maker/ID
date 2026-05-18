@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Badge } from "@/components/ui/badge"
+import { Switch } from "@/components/ui/switch"
 import { 
   Download, 
   Loader2, 
@@ -22,7 +23,8 @@ import {
   Save,
   RotateCcw,
   Activity,
-  Gauge
+  Gauge,
+  Clock
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { generateInspectionFile, downloadFile, formatTechnicalTimestamp } from "@/lib/file-generator"
@@ -38,6 +40,8 @@ function InspectionForm() {
     materialNumber: "",
     crcNumber: "",
     category: "",
+    useCurrentTime: true,
+    customTimestamp: ""
   })
 
   const [uploadedFile, setUploadedFile] = useState<{ name: string, content: string } | null>(null)
@@ -55,7 +59,6 @@ function InspectionForm() {
       const cleanLine = line.trim();
       if (!cleanLine) return;
       
-      // الكشف عن رؤوس الأقسام مثل [MESURES]
       const sectionMatch = cleanLine.match(/^\[(.*)\]$/);
       if (sectionMatch) {
         const sectionName = sectionMatch[1].trim().toUpperCase();
@@ -63,7 +66,6 @@ function InspectionForm() {
         return;
       }
 
-      // قراءة المفتاح=القيمة فقط إذا كنا داخل قسم [MESURES]
       if (isInMesures && cleanLine.includes('=')) {
         const [key, ...valueParts] = cleanLine.split('=');
         const value = valueParts.join('=');
@@ -79,6 +81,13 @@ function InspectionForm() {
     const saved = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}')
     setLibrary(saved)
   }, [])
+
+  // تحديث التوقيت الافتراضي عند فتح الصفحة
+  useEffect(() => {
+    if (formData.useCurrentTime) {
+      setFormData(prev => ({ ...prev, customTimestamp: formatTechnicalTimestamp(new Date()) }))
+    }
+  }, [formData.useCurrentTime])
 
   // جلب البيانات تلقائياً عند تغيير الصنف
   useEffect(() => {
@@ -104,6 +113,8 @@ function InspectionForm() {
       materialNumber: "",
       crcNumber: "",
       category: "",
+      useCurrentTime: true,
+      customTimestamp: formatTechnicalTimestamp(new Date())
     })
     setUploadedFile(null)
     if (fileInputRef.current) fileInputRef.current.value = ""
@@ -164,7 +175,7 @@ function InspectionForm() {
   }
 
   const handleDownloadReports = () => {
-    const techTimestamp = formatTechnicalTimestamp(new Date())
+    const techTimestamp = formData.useCurrentTime ? formatTechnicalTimestamp(new Date()) : formData.customTimestamp
     let finalContent = ""
     let fileName = ""
     const category = formData.category
@@ -189,6 +200,7 @@ function InspectionForm() {
         content = content.replace(/(0450=)(.*)/g, `$1${techTimestamp}`)
         content = content.replace(/(0468=)(.*)/g, `$1${techTimestamp}`)
       } else if (category === 'O') content = content.replace(/(0543=)(.*)/g, `$1${techTimestamp}`)
+      else if (category === 'P') content = content.replace(/(0494=)(.*)/g, `$1${techTimestamp}`)
 
       finalContent = content
       fileName = uploadedFile.name
@@ -252,7 +264,6 @@ function InspectionForm() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Form Column */}
             <div className="lg:col-span-5 space-y-6">
               <Card className="border-none shadow-2xl overflow-hidden rounded-3xl bg-white">
                 <CardHeader className="bg-slate-900 text-white p-6">
@@ -329,7 +340,37 @@ function InspectionForm() {
                   </div>
                 </CardContent>
 
-                <CardFooter className="p-6 bg-slate-50 border-t border-slate-100">
+                <CardFooter className="p-6 bg-slate-50 border-t border-slate-100 flex flex-col gap-4">
+                  {/* قسم التحكم في الوقت التقني */}
+                  <div className="w-full bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Clock className="h-4 w-4 text-primary" />
+                        <span className="text-xs font-bold text-slate-700">وقت التقرير الفني (0494)</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-slate-400 font-bold">وقت الحالي</span>
+                        <Switch 
+                          checked={formData.useCurrentTime} 
+                          onCheckedChange={(checked) => setFormData({...formData, useCurrentTime: checked})}
+                        />
+                      </div>
+                    </div>
+                    {!formData.useCurrentTime && (
+                      <Input 
+                        value={formData.customTimestamp} 
+                        onChange={(e) => setFormData({...formData, customTimestamp: e.target.value})}
+                        placeholder="DDMMYYYYHHMMSS"
+                        className="h-9 font-mono text-center text-xs"
+                      />
+                    )}
+                    {formData.useCurrentTime && (
+                      <div className="text-center font-mono text-[10px] text-primary bg-primary/5 py-1 rounded-lg">
+                        {formatTechnicalTimestamp(new Date())}
+                      </div>
+                    )}
+                  </div>
+
                   <Button onClick={handleDownloadReports} disabled={!isFormValid} className="w-full h-12 text-lg font-black rounded-xl">
                     <Download className="mr-2 h-5 w-5" /> {uploadedFile ? "تعديل وتحميل" : "تحميل التقرير"}
                   </Button>
@@ -337,7 +378,6 @@ function InspectionForm() {
               </Card>
             </div>
 
-            {/* Technical Data Column */}
             <div className="lg:col-span-7">
               <Card className="border-none shadow-xl overflow-hidden rounded-3xl bg-[#fdfdf3] border border-[#e6e6c8] h-full">
                 <CardHeader className="bg-[#e9e9d1] border-b border-[#d1d1b5] p-4 flex flex-row items-center justify-between">
@@ -358,7 +398,6 @@ function InspectionForm() {
                     </div>
                   ) : (
                     <div className="space-y-6 animate-in fade-in duration-500">
-                      {/* Opacimetre (O) */}
                       <div className="space-y-2">
                         <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45] flex justify-between">
                           <span>Opacimètre</span>
@@ -375,7 +414,6 @@ function InspectionForm() {
                         </div>
                       </div>
 
-                      {/* Frein de service (F) */}
                       <div className="space-y-2">
                         <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45] flex justify-between">
                           <span>Frein de service & Stationnement</span>
@@ -402,7 +440,6 @@ function InspectionForm() {
                         </div>
                       </div>
 
-                      {/* Suspension (S) */}
                       <div className="space-y-2">
                         <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45] flex justify-between">
                           <span>Suspension</span>
@@ -422,7 +459,6 @@ function InspectionForm() {
                         </div>
                       </div>
 
-                      {/* Rabattement (P) */}
                       <div className="space-y-2">
                         <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45] flex justify-between">
                           <span>Rabattement feux de croisement</span>
