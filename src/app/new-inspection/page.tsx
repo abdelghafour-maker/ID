@@ -26,7 +26,8 @@ import {
   Clock,
   Edit3,
   ArrowRightLeft,
-  ChevronRight
+  ChevronRight,
+  Save
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { downloadFile, formatTechnicalTimestamp, formatCRCTimestamp } from "@/lib/file-generator"
@@ -54,6 +55,49 @@ function InspectionForm() {
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  // Library Management: Load saved values for specific protocol + category
+  useEffect(() => {
+    if (!mounted || !formData.category) return;
+    
+    const library = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}');
+    const savedData = library[protocol]?.[formData.category];
+    
+    if (savedData) {
+      setFormData(prev => ({
+        ...prev,
+        materialNumber: savedData.materialNumber || "",
+        crcNumber: savedData.crcNumber || ""
+      }));
+    } else {
+      setFormData(prev => ({
+        ...prev,
+        materialNumber: "",
+        crcNumber: ""
+      }));
+    }
+  }, [mounted, formData.category, protocol]);
+
+  const handleSaveToLibrary = () => {
+    if (!formData.category) {
+      toast({ variant: "destructive", title: "خطأ", description: "يرجى اختيار التصنيف أولاً" });
+      return;
+    }
+
+    const library = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}');
+    if (!library[protocol]) library[protocol] = {};
+    
+    library[protocol][formData.category] = {
+      materialNumber: formData.materialNumber,
+      crcNumber: formData.crcNumber
+    };
+
+    localStorage.setItem('tech_forge_library_v4', JSON.stringify(library));
+    toast({
+      title: "تم الحفظ",
+      description: `تم حفظ بيانات الصنف ${formData.category} لبروتوكول ${protocol} بنجاح.`,
+    });
+  }
 
   // Live clock and automatic timestamp sync
   useEffect(() => {
@@ -308,12 +352,24 @@ function InspectionForm() {
                   </div>
 
                   <div className="space-y-4 pt-4 border-t border-slate-100">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-sm font-bold text-slate-700">المتيريال و الـ CRC</Label>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={handleSaveToLibrary}
+                        disabled={!formData.category}
+                        className="h-7 text-[10px] gap-1 font-bold border-primary text-primary hover:bg-primary/5"
+                      >
+                        <Save className="h-3 w-3" /> حفظ للمكتبة
+                      </Button>
+                    </div>
                     <div className="space-y-2">
-                      <Label htmlFor="material" className="text-sm font-bold text-slate-700">رقم المتيريال (Material No.)</Label>
+                      <Label htmlFor="material" className="text-[10px] font-bold text-slate-400 uppercase">Material Number</Label>
                       <Input id="material" value={formData.materialNumber} onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} className="h-10 font-mono text-center" />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="crc" className="text-sm font-bold text-slate-700">رقم CRC (CRC No.)</Label>
+                      <Label htmlFor="crc" className="text-[10px] font-bold text-slate-400 uppercase">CRC Number</Label>
                       <Input id="crc" value={formData.crcNumber} onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} className="h-10 font-mono text-center" />
                     </div>
                   </div>
