@@ -23,7 +23,8 @@ import {
   X,
   Save,
   Library,
-  Sparkles
+  Sparkles,
+  RotateCcw
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { generateInspectionFile, downloadFile, formatTechnicalTimestamp } from "@/lib/file-generator"
@@ -82,6 +83,20 @@ function InspectionForm() {
     setSavedStandards(saved[proto] || [])
   }
 
+  const handleResetForm = () => {
+    setFormData({
+      ...formData,
+      materialNumber: "",
+      crcNumber: "",
+      category: "",
+    })
+    setUploadedFile(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+    toast({
+      description: "تمت إعادة تعيين الحقول.",
+    })
+  }
+
   const handleSaveToLibrary = () => {
     if (!formData.materialNumber || !formData.crcNumber || !formData.category) {
       toast({
@@ -95,6 +110,20 @@ function InspectionForm() {
     const saved = JSON.parse(localStorage.getItem('tech_forge_standards') || '{}')
     if (!saved[protocol]) saved[protocol] = []
     
+    // منع التكرار لنفس الفئة والقيم
+    const isDuplicate = saved[protocol].some((s: any) => 
+      s.category === formData.category && 
+      s.materialNumber === formData.materialNumber && 
+      s.crcNumber === formData.crcNumber
+    )
+
+    if (isDuplicate) {
+      toast({
+        description: "هذه البيانات محفوظة بالفعل في المكتبة.",
+      })
+      return
+    }
+
     const newEntry = {
       id: Date.now().toString(),
       materialNumber: formData.materialNumber,
@@ -156,9 +185,12 @@ function InspectionForm() {
 
     if (uploadedFile) {
       let content = uploadedFile.content
+      // استبدال رقم المتيريال في محتويات الملف المرفوع
       content = content.replace(/(0320=)(.*)(\.)([RSFPG O])/gi, `$1${formData.materialNumber}$3${category}`)
+      // استبدال الـ CRC في محتويات الملف المرفوع
       content = content.replace(/(\[CRC\][\s\S]*?0320=)(.*)/g, `$1${formData.crcNumber}`)
       
+      // تحديث الطوابع الزمنية بناءً على الفئة
       if (category === 'R') {
         content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
       } else if (category === 'S') {
@@ -213,8 +245,11 @@ function InspectionForm() {
       <SidebarInset className="flex-1 overflow-auto">
         <header className="flex h-16 items-center border-b px-6 bg-white shrink-0 sticky top-0 z-10 shadow-sm">
           <SidebarTrigger />
-          <div className="ml-4 flex-1">
+          <div className="ml-4 flex-1 flex items-center justify-between">
             <h1 className="text-xl font-bold text-primary">Technical Report Forge</h1>
+            <Button variant="ghost" size="sm" onClick={handleResetForm} className="text-slate-400 hover:text-primary gap-2 font-bold">
+              <RotateCcw className="h-4 w-4" /> إعادة تعيين
+            </Button>
           </div>
         </header>
 
@@ -229,7 +264,7 @@ function InspectionForm() {
             </div>
           </div>
 
-          <Card className="border-none shadow-2xl w-full overflow-hidden rounded-3xl">
+          <Card className="border-none shadow-2xl w-full overflow-hidden rounded-3xl bg-white">
             <CardHeader className="bg-slate-900 text-white p-8">
               <div className="flex justify-between items-center">
                 <div>
@@ -241,13 +276,13 @@ function InspectionForm() {
                 </div>
                 {savedStandards.length > 0 && (
                   <Select onValueChange={handleLoadStandard}>
-                    <SelectTrigger className="w-[180px] bg-white/10 border-white/20 text-white font-bold">
+                    <SelectTrigger className="w-[180px] bg-white/10 border-white/20 text-white font-bold rounded-xl h-11">
                       <Library className="h-4 w-4 mr-2" />
                       <SelectValue placeholder="تبديل يدوي" />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent className="rounded-xl border-none shadow-xl">
                       {savedStandards.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
+                        <SelectItem key={s.id} value={s.id} className="font-bold">
                           {s.label}
                         </SelectItem>
                       ))}
@@ -258,6 +293,7 @@ function InspectionForm() {
             </CardHeader>
             
             <CardContent className="p-8 space-y-8">
+              {/* رفع ملف مرجعي */}
               <div className="space-y-4">
                 <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
                   <Upload className="h-5 w-5 text-primary" /> رفع ملف مرجعي (اختياري)
@@ -293,13 +329,14 @@ function InspectionForm() {
                         <p className="text-[10px] text-slate-400 uppercase font-bold">تم التحميل بنجاح</p>
                       </div>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="text-slate-400 hover:text-destructive">
+                    <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="text-slate-400 hover:text-destructive rounded-full">
                       <X className="h-5 w-5" />
                     </Button>
                   </div>
                 )}
               </div>
 
+              {/* اختيار التصنيف */}
               <div className="space-y-4">
                 <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
                   <Layers className="h-5 w-5 text-primary" /> اختيار التصنيف (إجباري)
@@ -327,6 +364,7 @@ function InspectionForm() {
                 </RadioGroup>
               </div>
 
+              {/* مدخلات المتيريال والـ CRC */}
               <div className="grid grid-cols-1 gap-6 pt-6 border-t border-slate-100">
                 <div className="space-y-3">
                   <div className="flex justify-between items-center">
@@ -337,7 +375,7 @@ function InspectionForm() {
                       variant="ghost" 
                       size="sm" 
                       onClick={handleSaveToLibrary}
-                      className="text-primary font-bold hover:bg-primary/10 gap-1"
+                      className="text-primary font-bold hover:bg-primary/10 gap-1 rounded-lg"
                     >
                       <Save className="h-4 w-4" /> حفظ في المكتبة
                     </Button>
@@ -348,7 +386,7 @@ function InspectionForm() {
                       placeholder="أدخل الرقم هنا" 
                       value={formData.materialNumber} 
                       onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
-                      className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
+                      className="h-14 text-lg border-2 border-slate-100 focus:border-primary focus:ring-0 rounded-xl bg-slate-50/30"
                     />
                     {formData.category && savedStandards.some(s => s.category === formData.category) && (
                       <div className="absolute left-3 top-1/2 -translate-y-1/2">
@@ -367,7 +405,7 @@ function InspectionForm() {
                     placeholder="أدخل رقم الـ CRC" 
                     value={formData.crcNumber} 
                     onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} 
-                    className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
+                    className="h-14 text-lg border-2 border-slate-100 focus:border-primary focus:ring-0 rounded-xl bg-slate-50/30"
                   />
                 </div>
               </div>

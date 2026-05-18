@@ -13,11 +13,24 @@ import {
   Binary,
   Search,
   BookOpen,
-  Tag
+  Tag,
+  AlertTriangle,
+  XCircle
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { useToast } from "@/hooks/use-toast"
 import { Badge } from "@/components/ui/badge"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 export default function StandardsPage() {
   const { toast } = useToast()
@@ -37,6 +50,17 @@ export default function StandardsPage() {
     toast({
       title: "تم الحذف",
       description: "تمت إزالة المعيار من المكتبة بنجاح.",
+    })
+  }
+
+  const handleClearAll = (protocol: string) => {
+    const updated = { ...standards }
+    updated[protocol] = []
+    localStorage.setItem('tech_forge_standards', JSON.stringify(updated))
+    setStandards(updated)
+    toast({
+      title: "تم مسح الكل",
+      description: `تم حذف جميع البيانات لبروتوكول ${protocol} بنجاح.`,
     })
   }
 
@@ -63,7 +87,7 @@ export default function StandardsPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input 
                 placeholder="بحث برقم أو تصنيف..." 
-                className="pl-10 h-11 rounded-xl"
+                className="pl-10 h-11 rounded-xl shadow-sm border-slate-200"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -72,7 +96,7 @@ export default function StandardsPage() {
 
           <div className="grid grid-cols-1 gap-8">
             {protocols.map((proto) => (
-              <Card key={proto} className="border-none shadow-xl overflow-hidden rounded-2xl">
+              <Card key={proto} className="border-none shadow-xl overflow-hidden rounded-2xl bg-white">
                 <CardHeader className="bg-slate-900 text-white p-6">
                   <div className="flex justify-between items-center">
                     <div className="flex items-center gap-3">
@@ -86,7 +110,34 @@ export default function StandardsPage() {
                         </CardDescription>
                       </div>
                     </div>
-                    <Layers className="h-6 w-6 text-slate-500" />
+                    {standards[proto]?.length > 0 && (
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button variant="ghost" size="sm" className="text-red-400 hover:text-red-300 hover:bg-red-400/10 gap-2 font-bold">
+                            <XCircle className="h-4 w-4" /> مسح الكل
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent className="rounded-3xl border-none">
+                          <AlertDialogHeader>
+                            <AlertDialogTitle className="text-2xl font-black flex items-center gap-2">
+                              <AlertTriangle className="h-6 w-6 text-destructive" /> هل أنت متأكد؟
+                            </AlertDialogTitle>
+                            <AlertDialogDescription className="text-lg">
+                              سيتم حذف جميع القيم المحفوظة لبروتوكول <span className="font-black text-slate-900">{proto}</span> بشكل نهائي. لا يمكن التراجع عن هذا الإجراء.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter className="gap-2">
+                            <AlertDialogCancel className="rounded-xl font-bold">إلغاء</AlertDialogCancel>
+                            <AlertDialogAction 
+                              onClick={() => handleClearAll(proto)}
+                              className="bg-destructive hover:bg-destructive/90 rounded-xl font-bold"
+                            >
+                              نعم، امسح الكل
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    )}
                   </div>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -133,7 +184,7 @@ export default function StandardsPage() {
                             variant="ghost" 
                             size="icon" 
                             onClick={() => handleDelete(proto, s.id)}
-                            className="text-slate-400 hover:text-destructive hover:bg-destructive/10"
+                            className="text-slate-300 hover:text-destructive hover:bg-destructive/10 rounded-xl"
                           >
                             <Trash2 className="h-5 w-5" />
                           </Button>
@@ -141,8 +192,10 @@ export default function StandardsPage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="p-12 text-center">
-                      <BookOpen className="h-12 w-12 text-slate-200 mx-auto mb-4" />
+                    <div className="p-16 text-center">
+                      <div className="bg-slate-50 h-20 w-20 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <BookOpen className="h-10 w-10 text-slate-200" />
+                      </div>
                       <p className="text-slate-400 font-medium">لا توجد بيانات محفوظة لهذا البروتوكول.</p>
                     </div>
                   )}
