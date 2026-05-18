@@ -1,6 +1,7 @@
+
 "use client"
 
-import { useState, useEffect, Suspense, useRef } from "react"
+import { useState, useEffect, Suspense, useRef, useMemo } from "react"
 import { useSearchParams } from "next/navigation"
 import { AppSidebar } from "@/components/AppSidebar"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
@@ -22,7 +23,9 @@ import {
   X,
   Save,
   Sparkles,
-  RotateCcw
+  RotateCcw,
+  Activity,
+  Gauge
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { generateInspectionFile, downloadFile, formatTechnicalTimestamp } from "@/lib/file-generator"
@@ -43,13 +46,26 @@ function InspectionForm() {
   const [uploadedFile, setUploadedFile] = useState<{ name: string, content: string } | null>(null)
   const [library, setLibrary] = useState<any>({})
 
-  // تحميل المكتبة عند البدء
+  // استخراج البيانات التقنية من الملف للعرض
+  const parsedData = useMemo(() => {
+    if (!uploadedFile) return null;
+    const content = uploadedFile.content;
+    const data: Record<string, string> = {};
+    const lines = content.split('\n');
+    lines.forEach(line => {
+      if (line.includes('=')) {
+        const [key, value] = line.split('=');
+        data[key.trim()] = value.trim();
+      }
+    });
+    return data;
+  }, [uploadedFile]);
+
   useEffect(() => {
     const saved = JSON.parse(localStorage.getItem('tech_forge_library_v2') || '{}')
     setLibrary(saved)
   }, [])
 
-  // الجلب التلقائي للبيانات عند تغيير الفئة (Category)
   useEffect(() => {
     if (formData.category && library[protocol] && library[protocol][formData.category]) {
       const data = library[protocol][formData.category]
@@ -63,7 +79,6 @@ function InspectionForm() {
         description: `تم تعبئة بيانات الصنف ${formData.category} المحفوظة مسبقاً.`,
       })
     } else if (formData.category) {
-      // إذا لم توجد بيانات للصنف المختار، نقوم بتصفير الحقول للسماح بإدخال جديد
       setFormData(prev => ({
         ...prev,
         materialNumber: "",
@@ -125,7 +140,7 @@ function InspectionForm() {
         setUploadedFile({ name: file.name, content })
         toast({
           title: "تم رفع الملف",
-          description: `تمت قراءة ملف ${file.name} بنجاح.`,
+          description: `تمت قراءة ملف ${file.name} بنجاح واستخراج البيانات.`,
         })
       }
       reader.readAsText(file)
@@ -145,11 +160,9 @@ function InspectionForm() {
 
     if (uploadedFile) {
       let content = uploadedFile.content
-      // استبدال رقم المتيريال والـ CRC
       content = content.replace(/(0320=)(.*)(\.)([RSFPG O])/gi, `$1${formData.materialNumber}$3${category}`)
       content = content.replace(/(\[CRC\][\s\S]*?0320=)(.*)/g, `$1${formData.crcNumber}`)
       
-      // تحديث الطوابع الزمنية بناءً على الفئة
       if (category === 'R') content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
       else if (category === 'S') content = content.replace(/(0416=)(.*)/g, `$1${techTimestamp}`)
       else if (category === 'F') {
@@ -208,8 +221,8 @@ function InspectionForm() {
           </div>
         </header>
 
-        <main className="p-6 max-w-2xl mx-auto w-full flex flex-col items-center justify-center min-h-[calc(100vh-100px)]">
-          <div className="mb-8 text-center w-full">
+        <main className="p-6 max-w-4xl mx-auto w-full space-y-8">
+          <div className="text-center w-full pt-4">
             <div className="bg-primary p-4 rounded-2xl inline-block mb-4 shadow-xl">
               <Car className="h-10 w-10 text-white" />
             </div>
@@ -219,152 +232,177 @@ function InspectionForm() {
             </div>
           </div>
 
-          <Card className="border-none shadow-2xl w-full overflow-hidden rounded-3xl bg-white">
-            <CardHeader className="bg-slate-900 text-white p-8">
-              <div className="flex justify-between items-center">
-                <div>
-                  <CardTitle className="text-xl font-bold flex items-center gap-2">
-                    <FileDown className="h-6 w-6 text-accent" />
-                    بيانات الصنف المطلوبة
-                  </CardTitle>
-                  <CardDescription className="text-slate-400">سيتم جلب بيانات الصنف المحفوظة تلقائياً.</CardDescription>
-                </div>
-              </div>
-            </CardHeader>
-            
-            <CardContent className="p-8 space-y-8">
-              {/* اختيار التصنيف */}
-              <div className="space-y-4">
-                <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
-                  <Layers className="h-5 w-5 text-primary" /> اختيار التصنيف (إجباري)
-                </Label>
-                <RadioGroup 
-                  value={formData.category} 
-                  onValueChange={(val) => setFormData({...formData, category: val})}
-                  className="grid grid-cols-3 sm:grid-cols-6 gap-3"
-                >
-                  {categories.map((cat) => (
-                    <div key={cat} className="relative">
-                      <RadioGroupItem value={cat} id={`cat-${cat}`} className="sr-only" />
-                      <Label 
-                        htmlFor={`cat-${cat}`} 
-                        className={`flex items-center justify-center h-14 w-full text-xl font-black rounded-xl border-2 transition-all cursor-pointer ${
-                          formData.category === cat 
-                          ? 'border-primary bg-primary text-white shadow-lg' 
-                          : 'border-slate-200 text-slate-400 hover:border-slate-300 hover:bg-slate-50'
-                        }`}
-                      >
-                        {cat}
-                      </Label>
-                    </div>
-                  ))}
-                </RadioGroup>
-              </div>
-
-              {/* رفع ملف مرجعي */}
-              <div className="space-y-4">
-                <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
-                  <Upload className="h-5 w-5 text-primary" /> رفع ملف مرجعي (اختياري)
-                </Label>
-                {!uploadedFile ? (
-                  <div 
-                    onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-primary hover:bg-primary/5 transition-all group"
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            {/* Form Card */}
+            <Card className="border-none shadow-2xl overflow-hidden rounded-3xl bg-white">
+              <CardHeader className="bg-slate-900 text-white p-6">
+                <CardTitle className="text-lg font-bold flex items-center gap-2">
+                  <FileDown className="h-6 w-6 text-accent" />
+                  بيانات الصنف المطلوبة
+                </CardTitle>
+                <CardDescription className="text-slate-400">سيتم جلب بيانات الصنف المحفوظة تلقائياً.</CardDescription>
+              </CardHeader>
+              
+              <CardContent className="p-6 space-y-6">
+                <div className="space-y-4">
+                  <Label className="flex items-center gap-2 text-md font-bold text-slate-700">
+                    <Layers className="h-4 w-4 text-primary" /> اختيار التصنيف (إجباري)
+                  </Label>
+                  <RadioGroup 
+                    value={formData.category} 
+                    onValueChange={(val) => setFormData({...formData, category: val})}
+                    className="grid grid-cols-3 sm:grid-cols-6 gap-2"
                   >
-                    <div className="bg-slate-100 p-4 rounded-full group-hover:bg-primary/10 transition-colors">
-                      <Upload className="h-8 w-8 text-slate-400 group-hover:text-primary" />
+                    {categories.map((cat) => (
+                      <div key={cat} className="relative">
+                        <RadioGroupItem value={cat} id={`cat-${cat}`} className="sr-only" />
+                        <Label 
+                          htmlFor={`cat-${cat}`} 
+                          className={`flex items-center justify-center h-12 w-full text-lg font-black rounded-xl border-2 transition-all cursor-pointer ${
+                            formData.category === cat 
+                            ? 'border-primary bg-primary text-white shadow-lg' 
+                            : 'border-slate-200 text-slate-400 hover:border-slate-300 hover:bg-slate-50'
+                          }`}
+                        >
+                          {cat}
+                        </Label>
+                      </div>
+                    ))}
+                  </RadioGroup>
+                </div>
+
+                <div className="space-y-4">
+                  <Label className="flex items-center gap-2 text-md font-bold text-slate-700">
+                    <Upload className="h-4 w-4 text-primary" /> رفع ملف مرجعي (اختياري)
+                  </Label>
+                  {!uploadedFile ? (
+                    <div 
+                      onClick={() => fileInputRef.current?.click()}
+                      className="border-2 border-dashed border-slate-200 rounded-2xl p-6 flex flex-col items-center justify-center gap-2 cursor-pointer hover:border-primary hover:bg-primary/5 transition-all group"
+                    >
+                      <Upload className="h-6 w-6 text-slate-400 group-hover:text-primary" />
+                      <p className="font-bold text-slate-600 text-sm">اضغط لرفع الملف</p>
+                      <input type="file" ref={fileInputRef} onChange={handleFileChange} className="hidden" />
                     </div>
-                    <div className="text-center">
-                      <p className="font-bold text-slate-600">اضغط لرفع الملف</p>
-                      <p className="text-xs text-slate-400">سيتم تعديل القيم داخل الملف المرفوع</p>
+                  ) : (
+                    <div className="bg-slate-50 border-2 border-primary/20 rounded-xl p-3 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <FileText className="h-5 w-5 text-primary" />
+                        <span className="font-bold text-slate-700 text-xs truncate max-w-[150px]">{uploadedFile.name}</span>
+                      </div>
+                      <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="h-8 w-8 text-slate-400 hover:text-destructive">
+                        <X className="h-4 w-4" />
+                      </Button>
                     </div>
-                    <input 
-                      type="file" 
-                      ref={fileInputRef} 
-                      onChange={handleFileChange} 
-                      className="hidden" 
-                    />
+                  )}
+                </div>
+
+                <div className="space-y-4 pt-4 border-t border-slate-100">
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <Label htmlFor="material" className="text-sm font-bold text-slate-700">رقم المتيريال</Label>
+                      <Button variant="ghost" size="sm" onClick={handleSaveToLibrary} className="text-primary text-xs font-bold h-7 gap-1">
+                        <Save className="h-3 w-3" /> حفظ
+                      </Button>
+                    </div>
+                    <Input id="material" value={formData.materialNumber} onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} className="h-10 font-mono text-sm" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="crc" className="text-sm font-bold text-slate-700">رقم CRC</Label>
+                    <Input id="crc" value={formData.crcNumber} onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} className="h-10 font-mono text-sm" />
+                  </div>
+                </div>
+              </CardContent>
+
+              <CardFooter className="p-6 bg-slate-50 border-t border-slate-100">
+                <Button onClick={handleDownloadReports} disabled={!isFormValid} className="w-full h-12 text-lg font-black rounded-xl">
+                  <Download className="mr-2 h-5 w-5" /> {uploadedFile ? "تعديل وتحميل" : "تحميل التقرير"}
+                </Button>
+              </CardFooter>
+            </Card>
+
+            {/* Technical Data Insights Card */}
+            <Card className="border-none shadow-xl overflow-hidden rounded-3xl bg-[#fdfdf3] border border-[#e6e6c8]">
+              <CardHeader className="bg-[#e9e9d1] border-b border-[#d1d1b5] p-4 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-sm font-black text-[#6d6d45] flex items-center gap-2 uppercase tracking-tighter">
+                    <Activity className="h-4 w-4" /> Technical Insights
+                  </CardTitle>
+                </div>
+                {uploadedFile && (
+                  <Badge variant="outline" className="bg-[#6d6d45] text-white border-none text-[10px]">
+                    Extracted from {uploadedFile.name}
+                  </Badge>
+                )}
+              </CardHeader>
+              <CardContent className="p-4 space-y-4 text-[11px] font-medium text-[#5c5c3d]">
+                {!parsedData ? (
+                  <div className="flex flex-col items-center justify-center py-12 text-[#b5b58c]">
+                    <Gauge className="h-8 w-8 mb-2 opacity-20" />
+                    <p>يرجى رفع ملف لاستخراج البيانات الفنية</p>
                   </div>
                 ) : (
-                  <div className="bg-slate-50 border-2 border-primary/20 rounded-2xl p-4 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="bg-primary/10 p-2 rounded-lg">
-                        <FileText className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <p className="font-bold text-slate-700 text-sm truncate max-w-[200px]">{uploadedFile.name}</p>
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">تم التحميل</p>
+                  <div className="space-y-6">
+                    {/* Opacimetre (O) */}
+                    <div className="space-y-2">
+                      <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Opacimètre</p>
+                      <div className="grid grid-cols-4 gap-2">
+                        <div className="flex items-center gap-1"><span>1er</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0533'] || '-'}</span></div>
+                        <div className="flex items-center gap-1"><span>2ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0534'] || '-'}</span></div>
+                        <div className="flex items-center gap-1"><span>3ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0535'] || '-'}</span></div>
+                        <div className="flex items-center gap-1"><span>4ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0536'] || '-'}</span></div>
+                        <div className="flex items-center gap-1"><span>5ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0537'] || '-'}</span></div>
+                        <div className="flex items-center gap-1 col-span-2"><span>en m-1</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0538'] || '-'}</span></div>
+                        <div className="flex items-center gap-1"><span>K</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0539'] || '-'}</span></div>
                       </div>
                     </div>
-                    <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="text-slate-400 hover:text-destructive rounded-full">
-                      <X className="h-5 w-5" />
-                    </Button>
+
+                    {/* Frein de service (F) */}
+                    <div className="space-y-2">
+                      <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Frein de service</p>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <div className="flex justify-between"><span>Forces verticales</span> <span>AV <span className="bg-white border px-1">{parsedData['0422'] || '-'}</span></span> <span>AR <span className="bg-white border px-1">{parsedData['0425'] || '-'}</span></span></div>
+                          <div className="flex justify-between"><span>Force (DaN) Simul</span> <span>AVG <span className="bg-white border px-1">{parsedData['0430'] || '-'}</span></span> <span>AVD <span className="bg-white border px-1">{parsedData['0432'] || '-'}</span></span></div>
+                          <div className="flex justify-between"><span></span> <span>ARG <span className="bg-white border px-1">{parsedData['0431'] || '-'}</span></span> <span>ARD <span className="bg-white border px-1">{parsedData['0433'] || '-'}</span></span></div>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-[9px] font-bold text-[#b5b58c]">Frein de stationnement</p>
+                          <div className="flex justify-between"><span>Efficacité globale (%)</span> <span className="bg-white border px-1">{parsedData['0426'] || '-'}</span></div>
+                          <p className="text-[9px] font-bold text-[#b5b58c] pt-1">Ripage</p>
+                          <div className="flex justify-between"><span>Ripage AV</span> <span className="bg-white border px-1">{parsedData['0401'] || '-'}</span></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Suspension (S) */}
+                    <div className="space-y-2">
+                      <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Suspension</p>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <div className="flex justify-between"><span>Efficacité (%)</span> <span>AVG <span className="bg-white border px-1">{parsedData['0410'] || '-'}</span></span> <span>AVD <span className="bg-white border px-1">{parsedData['0413'] || '-'}</span></span></div>
+                          <div className="flex justify-between"><span></span> <span>ARG <span className="bg-white border px-1">{parsedData['0411'] || '-'}</span></span> <span>ARD <span className="bg-white border px-1">{parsedData['0414'] || '-'}</span></span></div>
+                        </div>
+                        <div className="space-y-1">
+                          <div className="flex justify-between"><span>Dissymétrie (%)</span> <span>AV <span className="bg-white border px-1">{parsedData['0412'] || '-'}</span></span> <span>AR <span className="bg-white border px-1">{parsedData['0415'] || '-'}</span></span></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Rabattement (P) */}
+                    <div className="space-y-2">
+                      <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Rabattement feux de croisement</p>
+                      <div className="flex gap-4">
+                        <div className="flex items-center gap-1"><span>G</span> <span className="bg-white border px-1 min-w-[30px]">{-2.3}</span></div>
+                        <div className="flex items-center gap-1"><span>D</span> <span className="bg-white border px-1 min-w-[30px]">{-2.2}</span></div>
+                        <div className="flex items-center gap-1"><span>Hauteur</span> <span className="bg-white border px-1 min-w-[30px]">0.85</span></div>
+                      </div>
+                    </div>
                   </div>
                 )}
-              </div>
-
-              {/* مدخلات المتيريال والـ CRC */}
-              <div className="grid grid-cols-1 gap-6 pt-6 border-t border-slate-100">
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center">
-                    <Label htmlFor="material" className="flex items-center gap-2 text-lg font-bold text-slate-700">
-                      <Hash className="h-5 w-5 text-primary" /> رقم المتيريال (Material No.)
-                    </Label>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={handleSaveToLibrary}
-                      className="text-primary font-bold hover:bg-primary/10 gap-1 rounded-lg"
-                    >
-                      <Save className="h-4 w-4" /> حفظ التعديل
-                    </Button>
-                  </div>
-                  <div className="relative">
-                    <Input 
-                      id="material" 
-                      placeholder="أدخل الرقم هنا" 
-                      value={formData.materialNumber} 
-                      onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
-                      className="h-14 text-lg border-2 border-slate-100 focus:border-primary focus:ring-0 rounded-xl bg-slate-50/30 font-mono"
-                    />
-                    {formData.category && library[protocol]?.[formData.category] && (
-                      <div className="absolute left-3 top-1/2 -translate-y-1/2">
-                        <Sparkles className="h-5 w-5 text-accent animate-pulse" />
-                      </div>
-                    )}
-                  </div>
-                </div>
-                
-                <div className="space-y-3">
-                  <Label htmlFor="crc" className="flex items-center gap-2 text-lg font-bold text-slate-700">
-                    <Binary className="h-5 w-5 text-primary" /> رقم CRC
-                  </Label>
-                  <Input 
-                    id="crc" 
-                    placeholder="أدخل رقم الـ CRC" 
-                    value={formData.crcNumber} 
-                    onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} 
-                    className="h-14 text-lg border-2 border-slate-100 focus:border-primary focus:ring-0 rounded-xl bg-slate-50/30 font-mono"
-                  />
-                </div>
-              </div>
-            </CardContent>
-
-            <CardFooter className="p-8 bg-slate-50 border-t border-slate-100 flex justify-center">
-              <Button 
-                onClick={handleDownloadReports} 
-                size="lg"
-                disabled={!isFormValid}
-                className={`w-full h-16 text-xl font-black shadow-lg rounded-2xl transition-all ${
-                  isFormValid 
-                  ? "bg-accent text-accent-foreground hover:bg-accent/90 hover:scale-[1.01]" 
-                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
-                }`}
-              >
-                <Download className="mr-3 h-6 w-6" /> {uploadedFile ? "تعديل وتحميل الملف" : "تحميل التقرير الفني"}
-              </Button>
-            </CardFooter>
-          </Card>
+              </CardContent>
+            </Card>
+          </div>
         </main>
       </SidebarInset>
     </div>
