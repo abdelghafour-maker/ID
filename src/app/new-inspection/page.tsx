@@ -29,7 +29,8 @@ import {
   ChevronRight,
   Save,
   Cpu,
-  History
+  History,
+  AlertTriangle
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { downloadFile, formatTechnicalTimestamp, formatCRCTimestamp } from "@/lib/file-generator"
@@ -181,6 +182,7 @@ function InspectionForm() {
     setEditedData(prev => {
       const newData = { ...prev, [key]: value };
       
+      // Auto-CRC calculation for Rabattement (0491/0493)
       if (key === 'MESURES_0491' || key === 'MESURES_0493') {
         const crcKey = key.replace('MESURES', 'CRC');
         const originalValue = parseFloat(parsedData?.[key] || '0');
@@ -222,29 +224,31 @@ function InspectionForm() {
         const k = key.trim();
         const editKey = `${currentSection}_${k}`;
 
+        // Global Material/CRC update
         if (k === '0320') {
           return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
 
+        // P Category: Manual Edits only, NO auto-time for 0494 per user request
         if (category === 'P') {
-          if (k === '0494') {
-            return currentSection === 'CRC' ? `0494=${crcTimestamp}` : `0494=${techTimestamp}`;
-          }
+          if (k === '0494') return line; // Keep original
           if (editedData[editKey] !== undefined) {
             return `${k}=${editedData[editKey]}`;
           }
         }
 
+        // F Category: Update all 6 session times
         const fTimeLines = ['1106', '1206', '1135', '1235', '1258', '1007'];
         if (category === 'F' && fTimeLines.includes(k)) {
           return currentSection === 'CRC' ? `${k}=${crcTimestamp}` : `${k}=${techTimestamp}`;
         }
 
+        // R Category: Keep 0403 original per user request
         if (category === 'R' && k === '0403') {
-          // Keep original per request
           return line;
         }
 
+        // Apply any other manual edits
         if (editedData[editKey] !== undefined) {
           return `${k}=${editedData[editKey]}`;
         }
@@ -255,7 +259,7 @@ function InspectionForm() {
     downloadFile(uploadedFile.name, updatedLines.join('\n'))
     toast({
       title: "تم التحميل بنجاح",
-      description: `تم تصدير ملف الصنف ${category} بتوقيت ${techTimestamp}.`,
+      description: "تم تصدير الملف. يرجى حذف النسخة السابقة من مجلد التحميلات إذا كانت تحمل نفس الاسم لتجنب تضارب الملفات.",
     })
   }
 
@@ -377,6 +381,12 @@ function InspectionForm() {
                   </Button>
                 </CardFooter>
               </Card>
+
+              {/* Download Safety Warning */}
+              <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl flex items-start gap-3 shadow-sm">
+                <AlertTriangle className="h-5 w-5 text-blue-500 shrink-0" />
+                <p className="text-[11px] font-bold text-blue-900 leading-relaxed">تنبيه: تأكد من إغلاق أو حذف الملف القديم في مجلد التنزيلات قبل التحميل لضمان عدم تغيير اسم الملف الجديد.</p>
+              </div>
             </div>
 
             {/* Right Main Content */}
@@ -387,7 +397,7 @@ function InspectionForm() {
                 <CardHeader className="border-b border-white/10 p-5 flex flex-row items-center justify-between">
                   <div className="text-sm font-black flex items-center gap-2 uppercase tracking-tighter">
                     <Clock className="h-5 w-5 text-accent" />
-                    Global Session Timing Dashboard
+                    Technical Session Timing Dashboard
                   </div>
                   <div className="flex items-center gap-4 bg-white/5 px-4 py-2 rounded-xl border border-white/10">
                     <div className="flex items-center gap-3">
@@ -402,7 +412,7 @@ function InspectionForm() {
                 <CardContent className="p-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
                     <div className="space-y-2">
-                      <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest block">Full Technical Timestamp (MESURES)</Label>
+                      <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest block">Technical Timestamp (MESURES)</Label>
                       <div className="relative">
                         <Input 
                           dir="ltr"
@@ -416,7 +426,7 @@ function InspectionForm() {
                       </div>
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest block">CRC Rule Encoding (CRC SECTION)</Label>
+                      <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest block">CRC Encoding Rule (CRC SECTION)</Label>
                       <div className="h-16 flex items-center justify-center bg-accent/10 rounded-xl font-mono text-4xl text-accent tracking-[0.4em] border border-accent/20 shadow-inner" dir="ltr">
                         {activeCRCCode}
                       </div>
@@ -429,7 +439,7 @@ function InspectionForm() {
               <Card className="border-none shadow-xl overflow-hidden rounded-2xl bg-white w-full">
                 <CardHeader className="bg-slate-50 border-b border-slate-200 p-5 flex flex-row items-center justify-between">
                   <div className="text-sm font-black text-slate-700 flex items-center gap-2 uppercase">
-                    <Activity className="h-5 w-5 text-primary" /> Live Technical Data Mapping
+                    <Activity className="h-5 w-5 text-primary" /> Technical Data Editor
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="font-black border-primary/20 text-primary h-8 px-4">
@@ -445,8 +455,8 @@ function InspectionForm() {
                   {!parsedData ? (
                     <div className="flex flex-col items-center justify-center py-48 text-slate-300">
                       <Gauge className="h-24 w-24 mb-6 opacity-10" />
-                      <p className="font-black text-xl">يرجى رفع ملف لبدء التعديل التقني المتقدم</p>
-                      <p className="text-xs font-bold mt-2 opacity-50">Upload a data file to activate the side-by-side technical editor</p>
+                      <p className="font-black text-xl">يرجى رفع ملف لبدء التعديل التقني</p>
+                      <p className="text-xs font-bold mt-2 opacity-50">Upload a data file to activate the editor</p>
                     </div>
                   ) : (
                     <div className="space-y-10">
@@ -454,10 +464,10 @@ function InspectionForm() {
                       {/* Section Comparison Header */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-b-2 border-slate-100 pb-4">
                         <div className="font-black text-primary flex items-center gap-2 text-xs uppercase tracking-widest">
-                          <Edit3 className="h-4 w-4" /> Modified / Live Editor (المعدلة)
+                          <Edit3 className="h-4 w-4" /> Modified / Live Editor (المعدلة - يسار)
                         </div>
                         <div className="font-black text-slate-400 flex items-center justify-end gap-2 text-xs uppercase tracking-widest">
-                          Original Reference (الأصلية) <History className="h-4 w-4" />
+                          Original Reference (الأصلية - يمين) <History className="h-4 w-4" />
                         </div>
                       </div>
 
@@ -468,7 +478,7 @@ function InspectionForm() {
                             <div key={line} className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start p-6 rounded-2xl border border-slate-50 hover:border-primary/20 hover:bg-slate-50/50 transition-all">
                               {/* Left: Interactive Modified */}
                               <div className="space-y-4">
-                                <Badge className="bg-primary text-white font-black px-4 py-1">LINE [{line}] - RABATTEMENT {line === '0491' ? 'OG' : 'OD'}</Badge>
+                                <Badge className="bg-primary text-white font-black px-4 py-1">LINE [{line}] - RABATTEMENT</Badge>
                                 <div className="grid grid-cols-2 gap-4">
                                   <div>
                                     <Label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Live Value</Label>
@@ -508,6 +518,12 @@ function InspectionForm() {
                               </div>
                             </div>
                           ))}
+                          
+                          {/* 0494 Indicator */}
+                          <div className="bg-slate-50 p-4 rounded-xl border border-dashed border-slate-200 flex justify-between items-center opacity-70">
+                             <p className="text-xs font-bold text-slate-500">السطر [0494]: سيبقى كما هو في الملف الأصلي (لا يوجد تحديث تلقائي للوقت).</p>
+                             <Badge variant="outline" className="font-mono">{parsedData['MESURES_0494'] || 'N/A'}</Badge>
+                          </div>
                         </div>
                       )}
 
@@ -551,12 +567,11 @@ function InspectionForm() {
                                   <span className="font-black text-xs text-white/30 uppercase group-hover:text-accent transition-colors">LINE {k}</span>
                                   <div className="flex items-center gap-1">
                                      <ChevronRight className="h-3 w-3 text-accent" />
-                                     <span className="text-[10px] font-black text-white/80">READY</span>
+                                     <span className="text-[10px] font-black text-white/80">AUTO UPDATE</span>
                                   </div>
                                 </div>
                               ))}
                             </div>
-                            <p className="text-[10px] text-white/40 font-bold italic text-center">All 6 session identifiers will be batch-updated using the global technical timestamp.</p>
                           </div>
                         )}
 
@@ -567,7 +582,7 @@ function InspectionForm() {
                              </div>
                              <div>
                                 <p className="text-sm font-black text-amber-900 uppercase tracking-tight mb-1">R-Category (Ripage) Restriction</p>
-                                <p className="text-xs text-amber-700 font-bold opacity-80">بناءً على التفضيلات التقنية، تم استثناء السطر 0403 من عملية التحديث التلقائي للتوقيت للحفاظ على بيانات الجهاز الأصلية.</p>
+                                <p className="text-xs text-amber-700 font-bold opacity-80">تم استثناء السطر 0403 من التحديث التلقائي للحفاظ على بيانات الجهاز الأصلية.</p>
                              </div>
                           </div>
                         )}
