@@ -48,29 +48,27 @@ function InspectionForm() {
     if (!uploadedFile) return null;
     const content = uploadedFile.content;
     const data: Record<string, string> = {};
-    const lines = content.split('\n');
+    const lines = content.split(/\r?\n/);
     let isInMesures = false;
 
     lines.forEach(line => {
       const cleanLine = line.trim();
+      if (!cleanLine) return;
       
-      // التحقق من بداية قسم المقاييس
-      if (cleanLine.toUpperCase() === '[MESURES]') {
-        isInMesures = true;
-        return;
-      }
-      
-      // التوقف عند الوصول لأي قسم آخر (مثل [CRC])
-      if (cleanLine.startsWith('[') && cleanLine.endsWith(']') && cleanLine.toUpperCase() !== '[MESURES]') {
-        isInMesures = false;
+      // Match section headers like [SECTION_NAME]
+      const sectionMatch = cleanLine.match(/^\[(.*)\]$/);
+      if (sectionMatch) {
+        const sectionName = sectionMatch[1].trim().toUpperCase();
+        isInMesures = (sectionName === 'MESURES');
         return;
       }
 
-      // القراءة فقط إذا كنا داخل قسم [MESURES]
+      // Read key=value only if inside [MESURES]
       if (isInMesures && cleanLine.includes('=')) {
-        const parts = cleanLine.split('=');
-        if (parts.length >= 2) {
-          data[parts[0].trim()] = parts[1].trim();
+        const [key, ...valueParts] = cleanLine.split('=');
+        const value = valueParts.join('=');
+        if (key) {
+          data[key.trim()] = value.trim();
         }
       }
     });
@@ -173,9 +171,12 @@ function InspectionForm() {
 
     if (uploadedFile) {
       let content = uploadedFile.content
-      const lines = content.split('\n');
+      const lines = content.split(/\r?\n/);
       const updatedLines = lines.map(line => {
-        if (line.trim().startsWith('0320=')) {
+        const cleanLine = line.trim();
+        if (cleanLine.startsWith('0320=')) {
+          // Check if we are in CRC section by looking ahead or tracking state
+          // Simple approach: check for CRC tag in entire content as context
           const isCRC = content.indexOf('[CRC]') !== -1 && content.indexOf(line) > content.indexOf('[CRC]');
           return isCRC ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
