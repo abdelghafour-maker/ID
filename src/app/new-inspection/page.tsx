@@ -25,10 +25,11 @@ import {
   Activity,
   Gauge,
   Clock,
-  Edit3
+  Edit3,
+  ArrowRightLeft
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
-import { generateInspectionFile, downloadFile, formatTechnicalTimestamp, formatCRCTimestamp } from "@/lib/file-generator"
+import { downloadFile, formatTechnicalTimestamp, formatCRCTimestamp } from "@/lib/file-generator"
 
 function InspectionForm() {
   const { toast } = useToast()
@@ -48,12 +49,9 @@ function InspectionForm() {
 
   const [uploadedFile, setUploadedFile] = useState<{ name: string, content: string } | null>(null)
   const [editedData, setEditedData] = useState<Record<string, string>>({})
-  const [library, setLibrary] = useState<any>({ PL: {}, VL1: {}, VL2: {} })
 
   useEffect(() => {
     setMounted(true)
-    const saved = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}')
-    setLibrary(saved)
   }, [])
 
   useEffect(() => {
@@ -79,16 +77,7 @@ function InspectionForm() {
         return;
       }
 
-      if (currentSection === "MESURES" && cleanLine.includes('=')) {
-        const [key, ...valueParts] = cleanLine.split('=');
-        const value = valueParts.join('=');
-        if (key) {
-          data[`${currentSection}_${key.trim()}`] = value.trim();
-        }
-      }
-      
-      // We also might need CRC values to show in editor
-      if (currentSection === "CRC" && cleanLine.includes('=')) {
+      if (cleanLine.includes('=')) {
         const [key, ...valueParts] = cleanLine.split('=');
         const value = valueParts.join('=');
         if (key) {
@@ -159,32 +148,34 @@ function InspectionForm() {
           return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
 
-        // 2. Category P logic (0494, 0491, 0493)
+        // 2. Category P logic
         if (category === 'P') {
+          // Time update 0494
           if (k === '0494') {
             return currentSection === 'CRC' ? `0494=${crcTimestamp}` : `0494=${techTimestamp}`;
           }
+          // Manual edits for P
           const editKey = `${currentSection}_${k}`;
-          if (editedData[editKey]) {
+          if (editedData[editKey] !== undefined) {
             return `${k}=${editedData[editKey]}`;
           }
         }
 
-        // 3. Category F logic (6 specific lines)
-        const fLines = ['1106', '1206', '1135', '1235', '1258', '1007'];
-        if (category === 'F' && fLines.includes(k)) {
+        // 3. Category F logic (Time updates ONLY)
+        const fTimeLines = ['1106', '1206', '1135', '1235', '1258', '1007'];
+        if (category === 'F' && fTimeLines.includes(k)) {
           return currentSection === 'CRC' ? `${k}=${crcTimestamp}` : `${k}=${techTimestamp}`;
         }
 
-        // Note: Category R (0403) modification is now cancelled as per user request
+        // 4. Category R logic (NO automatic time update for 0403 as requested)
       }
       return line;
     });
 
     downloadFile(uploadedFile.name, updatedLines.join('\n'))
     toast({
-      title: "تم التحميل",
-      description: `تم استخراج ملف الصنف ${category} بنجاح.`,
+      title: "تم التحميل بنجاح",
+      description: `تم تصدير ملف الصنف ${category} مع التعديلات التقنية.`,
     })
   }
 
@@ -205,8 +196,8 @@ function InspectionForm() {
           </div>
         </header>
 
-        <main className="p-6 w-full max-w-none space-y-8">
-          <div className="text-center w-full pt-4">
+        <main className="p-6 w-full max-w-none space-y-6">
+          <div className="text-center w-full py-4">
             <div className="bg-primary p-4 rounded-2xl inline-block mb-4 shadow-xl">
               <Car className="h-10 w-10 text-white" />
             </div>
@@ -216,19 +207,20 @@ function InspectionForm() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start w-full">
+            {/* Left Panel: Configuration */}
             <div className="lg:col-span-4 space-y-6">
               <Card className="border-none shadow-2xl overflow-hidden rounded-3xl bg-white">
                 <CardHeader className="bg-slate-900 text-white p-6">
                   <CardTitle className="text-lg font-bold flex items-center gap-2">
                     <Layers className="h-6 w-6 text-accent" />
-                    بيانات الصنف
+                    إعدادات الملف
                   </CardTitle>
                 </CardHeader>
                 
                 <CardContent className="p-6 space-y-6">
                   <div className="space-y-4">
-                    <Label className="flex items-center gap-2 text-md font-bold text-slate-700">اختيار التصنيف</Label>
+                    <Label className="flex items-center gap-2 text-md font-bold text-slate-700">التصنيف المستهدف</Label>
                     <RadioGroup 
                       value={formData.category} 
                       onValueChange={(val) => setFormData({...formData, category: val})}
@@ -253,7 +245,7 @@ function InspectionForm() {
                   </div>
 
                   <div className="space-y-4">
-                    <Label className="flex items-center gap-2 text-md font-bold text-slate-700">رفع ملف مرجعي</Label>
+                    <Label className="flex items-center gap-2 text-md font-bold text-slate-700">رفع الملف الأصلي</Label>
                     {!uploadedFile ? (
                       <div 
                         onClick={() => fileInputRef.current?.click()}
@@ -278,11 +270,11 @@ function InspectionForm() {
 
                   <div className="space-y-4 pt-4 border-t border-slate-100">
                     <div className="space-y-2">
-                      <Label htmlFor="material" className="text-sm font-bold text-slate-700">رقم المتيريال</Label>
+                      <Label htmlFor="material" className="text-sm font-bold text-slate-700">رقم المتيريال (Material No.)</Label>
                       <Input id="material" value={formData.materialNumber} onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} className="h-10 font-mono" />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="crc" className="text-sm font-bold text-slate-700">رقم CRC</Label>
+                      <Label htmlFor="crc" className="text-sm font-bold text-slate-700">رقم CRC (CRC No.)</Label>
                       <Input id="crc" value={formData.crcNumber} onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} className="h-10 font-mono" />
                     </div>
                   </div>
@@ -293,7 +285,7 @@ function InspectionForm() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Clock className="h-4 w-4 text-primary" />
-                        <span className="text-xs font-bold text-slate-700">تحكم في التوقيت</span>
+                        <span className="text-xs font-bold text-slate-700">التحكم في التوقيت</span>
                       </div>
                       <Switch 
                         checked={formData.useCurrentTime} 
@@ -322,85 +314,150 @@ function InspectionForm() {
               </Card>
             </div>
 
-            <div className="lg:col-span-8">
+            {/* Right Panel: Live Editor Comparison */}
+            <div className="lg:col-span-8 w-full">
               <Card className="border-none shadow-xl overflow-hidden rounded-3xl bg-[#fdfdf3] border border-[#e6e6c8] min-h-[600px] w-full">
                 <CardHeader className="bg-[#e9e9d1] border-b border-[#d1d1b5] p-4 flex flex-row items-center justify-between">
                   <CardTitle className="text-sm font-black text-[#6d6d45] flex items-center gap-2 uppercase tracking-tighter">
                     <Activity className="h-4 w-4" /> Technical Insights & Live Editor
                   </CardTitle>
+                  {uploadedFile && (
+                    <Badge variant="outline" className="bg-white/50 border-[#d1d1b5] text-[#6d6d45] font-bold">
+                      SIDE-BY-SIDE COMPARISON
+                    </Badge>
+                  )}
                 </CardHeader>
                 <CardContent className="p-6 space-y-8 text-[11px] font-medium text-[#5c5c3d]">
                   {!parsedData ? (
                     <div className="flex flex-col items-center justify-center py-40 text-[#b5b58c]">
                       <Gauge className="h-16 w-16 mb-4 opacity-20" />
-                      <p className="font-bold text-lg">يرجى رفع ملف لبدء التعديل</p>
+                      <p className="font-bold text-lg">يرجى رفع ملف لبدء عملية التعديل والمقارنة</p>
                     </div>
                   ) : (
                     <div className="space-y-10 animate-in fade-in duration-500">
-                      {/* P Category Section - Editable */}
-                      <div className="bg-white/50 p-6 rounded-2xl border border-[#e6e6c8] space-y-4">
-                        <p className="font-black border-b border-[#e6e6c8] pb-2 text-[#6d6d45] flex justify-between items-center">
-                          <span className="flex items-center gap-2"><Edit3 className="h-4 w-4" /> Rabattement (P) - Editor</span>
-                          <span className="text-[10px] bg-[#6d6d45] text-white px-2 py-0.5 rounded uppercase">Section [MESURES]</span>
-                        </p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                          <div className="space-y-3">
-                            <Label className="text-[10px] font-bold text-[#8e8e63]">OG (0491)</Label>
-                            <div className="flex gap-2">
-                              <Input 
-                                value={editedData['MESURES_0491'] ?? parsedData['MESURES_0491'] ?? '-'} 
-                                onChange={(e) => handleEditValue('MESURES_0491', e.target.value)}
-                                className="h-10 font-bold text-lg text-center bg-white border-[#d1d1b5]"
-                              />
-                              <div className="flex flex-col gap-1 w-24">
-                                <Label className="text-[8px] text-center opacity-50 uppercase">CRC Code</Label>
+                      
+                      {/* Comparison Headers */}
+                      <div className="grid grid-cols-2 gap-8 border-b border-[#d1d1b5] pb-2">
+                        <div className="text-left font-black text-primary flex items-center gap-2">
+                          <Edit3 className="h-4 w-4" /> المعطيات المعدلة (Modified)
+                        </div>
+                        <div className="text-right font-black text-[#8e8e63] flex items-center justify-end gap-2">
+                          المعطيات الأصلية (Original) <RotateCcw className="h-3 w-3 opacity-50" />
+                        </div>
+                      </div>
+
+                      {/* P Category Specific Section */}
+                      {formData.category === 'P' && (
+                        <div className="space-y-8">
+                          {/* OG 0491 */}
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-bold text-[#6d6d45] uppercase">Rabattement OG (0491)</Label>
+                            <div className="grid grid-cols-2 gap-8 items-center">
+                              {/* Modified Input (Left) */}
+                              <div className="flex gap-2">
                                 <Input 
-                                  value={editedData['CRC_0491'] ?? parsedData['CRC_0491'] ?? '-'} 
-                                  onChange={(e) => handleEditValue('CRC_0491', e.target.value)}
-                                  className="h-7 text-[10px] text-center bg-slate-50 font-mono"
+                                  value={editedData['MESURES_0491'] ?? parsedData['MESURES_0491'] ?? ''} 
+                                  onChange={(e) => handleEditValue('MESURES_0491', e.target.value)}
+                                  className="h-12 font-black text-xl text-center bg-white border-primary/30 ring-primary/20"
                                 />
+                                <div className="flex flex-col gap-1 w-24">
+                                  <Label className="text-[8px] text-center opacity-50 uppercase">CRC Code</Label>
+                                  <Input 
+                                    value={editedData['CRC_0491'] ?? parsedData['CRC_0491'] ?? ''} 
+                                    onChange={(e) => handleEditValue('CRC_0491', e.target.value)}
+                                    className="h-8 text-[10px] text-center bg-white/50 font-mono"
+                                  />
+                                </div>
+                              </div>
+                              {/* Original Value (Right) */}
+                              <div className="flex gap-2 justify-end opacity-60">
+                                <div className="flex flex-col gap-1 w-24">
+                                  <Label className="text-[8px] text-center opacity-50 uppercase">Orig CRC</Label>
+                                  <div className="h-8 flex items-center justify-center bg-slate-100 rounded border border-slate-200 font-mono text-[10px]">
+                                    {parsedData['CRC_0491'] || '-'}
+                                  </div>
+                                </div>
+                                <div className="h-12 w-32 flex items-center justify-center bg-slate-100 rounded-xl border border-slate-200 font-black text-xl text-slate-400">
+                                  {parsedData['MESURES_0491'] || '-'}
+                                </div>
                               </div>
                             </div>
                           </div>
-                          <div className="space-y-3">
-                            <Label className="text-[10px] font-bold text-[#8e8e63]">OD (0493)</Label>
-                            <div className="flex gap-2">
-                              <Input 
-                                value={editedData['MESURES_0493'] ?? parsedData['MESURES_0493'] ?? '-'} 
-                                onChange={(e) => handleEditValue('MESURES_0493', e.target.value)}
-                                className="h-10 font-bold text-lg text-center bg-white border-[#d1d1b5]"
-                              />
-                              <div className="flex flex-col gap-1 w-24">
-                                <Label className="text-[8px] text-center opacity-50 uppercase">CRC Code</Label>
+
+                          {/* OD 0493 */}
+                          <div className="space-y-2">
+                            <Label className="text-[10px] font-bold text-[#6d6d45] uppercase">Rabattement OD (0493)</Label>
+                            <div className="grid grid-cols-2 gap-8 items-center">
+                              {/* Modified Input (Left) */}
+                              <div className="flex gap-2">
                                 <Input 
-                                  value={editedData['CRC_0493'] ?? parsedData['CRC_0493'] ?? '-'} 
-                                  onChange={(e) => handleEditValue('CRC_0493', e.target.value)}
-                                  className="h-7 text-[10px] text-center bg-slate-50 font-mono"
+                                  value={editedData['MESURES_0493'] ?? parsedData['MESURES_0493'] ?? ''} 
+                                  onChange={(e) => handleEditValue('MESURES_0493', e.target.value)}
+                                  className="h-12 font-black text-xl text-center bg-white border-primary/30 ring-primary/20"
                                 />
+                                <div className="flex flex-col gap-1 w-24">
+                                  <Label className="text-[8px] text-center opacity-50 uppercase">CRC Code</Label>
+                                  <Input 
+                                    value={editedData['CRC_0493'] ?? parsedData['CRC_0493'] ?? ''} 
+                                    onChange={(e) => handleEditValue('CRC_0493', e.target.value)}
+                                    className="h-8 text-[10px] text-center bg-white/50 font-mono"
+                                  />
+                                </div>
+                              </div>
+                              {/* Original Value (Right) */}
+                              <div className="flex gap-2 justify-end opacity-60">
+                                <div className="flex flex-col gap-1 w-24">
+                                  <Label className="text-[8px] text-center opacity-50 uppercase">Orig CRC</Label>
+                                  <div className="h-8 flex items-center justify-center bg-slate-100 rounded border border-slate-200 font-mono text-[10px]">
+                                    {parsedData['CRC_0493'] || '-'}
+                                  </div>
+                                </div>
+                                <div className="h-12 w-32 flex items-center justify-center bg-slate-100 rounded-xl border border-slate-200 font-black text-xl text-slate-400">
+                                  {parsedData['MESURES_0493'] || '-'}
+                                </div>
                               </div>
                             </div>
                           </div>
                         </div>
-                      </div>
+                      )}
 
-                      {/* Displaying other data */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                         <div className="space-y-2">
-                            <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Ripage (R)</p>
-                            <div className="flex items-center gap-4">
-                              <div className="flex-1">
-                                <span className="text-[8px] opacity-60">0401 (m/km)</span>
-                                <div className="bg-white border border-[#d1d1b5] py-2 text-center font-black text-lg">{parsedData['MESURES_0401'] || '-'}</div>
-                              </div>
-                              <div className="flex-1">
-                                <span className="text-[8px] opacity-60">0403 (Read Only)</span>
-                                <div className="bg-slate-50 border border-[#d1d1b5] py-2 text-center text-[10px] font-mono truncate px-1">
-                                  {parsedData['MESURES_0403'] || '-'}
+                      {/* General Key-Value Comparison for Other Relevant Fields */}
+                      <div className="space-y-4">
+                        <Label className="text-[10px] font-bold text-[#6d6d45] uppercase border-b border-[#e6e6c8] block pb-1">Additional Technical Identifiers</Label>
+                        <div className="grid grid-cols-1 gap-4">
+                          {['0401', '0403', '0320'].map((key) => (
+                            <div key={key} className="grid grid-cols-2 gap-8 items-center group">
+                              <div className="flex items-center gap-3">
+                                <Badge variant="secondary" className="bg-[#e9e9d1] text-[#6d6d45] font-mono text-[9px]">[{key}]</Badge>
+                                <div className="flex-1 bg-white/80 border border-primary/10 rounded-lg p-2 font-mono text-[10px] text-primary">
+                                  {editedData[`MESURES_${key}`] ?? parsedData[`MESURES_${key}`] ?? '-'}
                                 </div>
                               </div>
+                              <div className="flex items-center gap-3 justify-end opacity-40 group-hover:opacity-100 transition-opacity">
+                                <div className="bg-slate-50 border border-slate-200 rounded-lg p-2 font-mono text-[10px] text-slate-500 min-w-[150px] text-right">
+                                  {parsedData[`MESURES_${key}`] || '-'}
+                                </div>
+                                <ArrowRightLeft className="h-3 w-3 text-slate-300" />
+                              </div>
                             </div>
-                         </div>
+                          ))}
+                        </div>
                       </div>
+
+                      {/* Category F: Timestamp Summary */}
+                      {formData.category === 'F' && (
+                        <div className="bg-primary/5 p-4 rounded-2xl border border-primary/10 space-y-3">
+                          <p className="text-[10px] font-black text-primary uppercase">F Category Automated Update Map</p>
+                          <div className="grid grid-cols-3 gap-2">
+                            {['1106', '1206', '1135', '1235', '1258', '1007'].map(k => (
+                              <div key={k} className="bg-white p-2 rounded border border-primary/5 flex justify-between items-center">
+                                <span className="font-bold text-[9px] text-slate-400">{k}:</span>
+                                <span className="text-[9px] font-black text-primary">NEW TIMESTAMP</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </CardContent>
