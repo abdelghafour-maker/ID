@@ -24,10 +24,11 @@ import {
   RotateCcw,
   Activity,
   Gauge,
-  Clock
+  Clock,
+  Edit3
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
-import { generateInspectionFile, downloadFile, formatTechnicalTimestamp } from "@/lib/file-generator"
+import { generateInspectionFile, downloadFile, formatTechnicalTimestamp, formatCRCTimestamp } from "@/lib/file-generator"
 
 function InspectionForm() {
   const { toast } = useToast()
@@ -46,15 +47,16 @@ function InspectionForm() {
   })
 
   const [uploadedFile, setUploadedFile] = useState<{ name: string, content: string } | null>(null)
+  const [editedData, setEditedData] = useState<Record<string, string>>({})
   const [library, setLibrary] = useState<any>({ PL: {}, VL1: {}, VL2: {} })
 
-  // استخراج البيانات التقنية من الملف للعرض بشكل ديناميكي من قسم [MESURES] حصراً
+  // استخراج البيانات التقنية من الملف
   const parsedData = useMemo(() => {
     if (!uploadedFile) return null;
     const content = uploadedFile.content;
     const data: Record<string, string> = {};
     const lines = content.split(/\r?\n/);
-    let isInMesures = false;
+    let currentSection = "";
 
     lines.forEach(line => {
       const cleanLine = line.trim();
@@ -62,16 +64,16 @@ function InspectionForm() {
       
       const sectionMatch = cleanLine.match(/^\[(.*)\]$/);
       if (sectionMatch) {
-        const sectionName = sectionMatch[1].trim().toUpperCase();
-        isInMesures = (sectionName === 'MESURES');
+        currentSection = sectionMatch[1].trim().toUpperCase();
         return;
       }
 
-      if (isInMesures && cleanLine.includes('=')) {
+      if (cleanLine.includes('=')) {
         const [key, ...valueParts] = cleanLine.split('=');
         const value = valueParts.join('=');
         if (key) {
-          data[key.trim()] = value.trim();
+          // تخزين المفتاح مع اسم القسم لضمان عدم التداخل
+          data[`${currentSection}_${key.trim()}`] = value.trim();
         }
       }
     });
@@ -84,14 +86,12 @@ function InspectionForm() {
     setLibrary(saved)
   }, [])
 
-  // تحديث التوقيت الافتراضي عند فتح الصفحة أو تغيير خيار الوقت
   useEffect(() => {
     if (mounted && formData.useCurrentTime) {
       setFormData(prev => ({ ...prev, customTimestamp: formatTechnicalTimestamp(new Date()) }))
     }
   }, [mounted, formData.useCurrentTime])
 
-  // جلب البيانات تلقائياً عند تغيير الصنف
   useEffect(() => {
     if (formData.category && library[protocol] && library[protocol][formData.category]) {
       const data = library[protocol][formData.category]
@@ -119,6 +119,7 @@ function InspectionForm() {
       customTimestamp: mounted ? formatTechnicalTimestamp(new Date()) : ""
     })
     setUploadedFile(null)
+    setEditedData({})
     if (fileInputRef.current) fileInputRef.current.value = ""
     toast({
       description: "تمت إعادة تعيين الحقول.",
@@ -162,9 +163,10 @@ function InspectionForm() {
       reader.onload = (event) => {
         const content = event.target?.result as string
         setUploadedFile({ name: file.name, content })
+        setEditedData({}) // تصغير التعديلات السابقة عند رفع ملف جديد
         toast({
           title: "تم رفع الملف",
-          description: "تم استخراج المعطيات الفنية من قسم [MESURES] بنجاح.",
+          description: "تم استخراج المعطيات الفنية بنجاح.",
         })
       }
       reader.readAsText(file)
@@ -173,11 +175,17 @@ function InspectionForm() {
 
   const handleRemoveFile = () => {
     setUploadedFile(null)
+    setEditedData({})
     if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  const handleEditValue = (key: string, value: string) => {
+    setEditedData(prev => ({ ...prev, [key]: value }))
   }
 
   const handleDownloadReports = () => {
     const techTimestamp = formData.useCurrentTime ? formatTechnicalTimestamp(new Date()) : formData.customTimestamp
+    const crcTimestamp = formatCRCTimestamp(techTimestamp)
     let finalContent = ""
     let fileName = ""
     const category = formData.category
@@ -185,31 +193,51 @@ function InspectionForm() {
     if (uploadedFile) {
       let content = uploadedFile.content
       const lines = content.split(/\r?\n/);
+      let currentSection = "";
+
       const updatedLines = lines.map(line => {
         const cleanLine = line.trim();
-        if (cleanLine.startsWith('0320=')) {
-          const isCRC = content.indexOf('[CRC]') !== -1 && content.indexOf(line) > content.indexOf('[CRC]');
-          return isCRC ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
+        if (!cleanLine) return line;
+
+        const sectionMatch = cleanLine.match(/^\[(.*)\]$/);
+        if (sectionMatch) {
+          currentSection = sectionMatch[1].trim().toUpperCase();
+          return line;
         }
-        // استبدال الوقت في الصنف P لكلا القسمين
-        if (category === 'P' && cleanLine.startsWith('0494=')) {
-          return `0494=${techTimestamp}`;
+
+        if (cleanLine.includes('=')) {
+          const [key, val] = cleanLine.split('=');
+          const k = key.trim();
+
+          // 1. استبدال رقم الماتيريال والـ CRC
+          if (k === '0320') {
+            return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
+          }
+
+          // 2. معالجة التوقيت بناءً على الصنف والقسم
+          if (category === 'P' && k === '0494') {
+            return currentSection === 'CRC' ? `0494=${crcTimestamp}` : `0494=${techTimestamp}`;
+          }
+          if (category === 'R' && k === '0403') {
+            return currentSection === 'CRC' ? `0403=${crcTimestamp}` : `0403=${techTimestamp}`;
+          }
+          if (category === 'F' && ['1106', '1206', '1135', '1235', '1258', '1007'].includes(k)) {
+            return currentSection === 'CRC' ? `${k}=${crcTimestamp}` : `${k}=${techTimestamp}`;
+          }
+
+          // 3. تطبيق التعديلات اليدوية من الواجهة (الصنف P)
+          const editKey = `${currentSection}_${k}`;
+          if (editedData[editKey]) {
+            return `${k}=${editedData[editKey]}`;
+          }
         }
         return line;
       });
-      content = updatedLines.join('\n');
-      
-      if (category === 'R') content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
-      else if (category === 'S') content = content.replace(/(0416=)(.*)/g, `$1${techTimestamp}`)
-      else if (category === 'F') {
-        content = content.replace(/(0427=)(.*)/g, `$1${techTimestamp}`)
-        content = content.replace(/(0450=)(.*)/g, `$1${techTimestamp}`)
-        content = content.replace(/(0468=)(.*)/g, `$1${techTimestamp}`)
-      } else if (category === 'O') content = content.replace(/(0543=)(.*)/g, `$1${techTimestamp}`)
 
-      finalContent = content
-      fileName = uploadedFile.name
+      finalContent = updatedLines.join('\n');
+      fileName = uploadedFile.name;
     } else {
+      // توليد ملف تجريبي في حال عدم وجود ملف مرفوع
       const mockData: any = {
         protocol: formData.protocol,
         vehicle: {
@@ -227,14 +255,12 @@ function InspectionForm() {
         inspectionItems: [],
         overallCondition: `Generated for ${formData.category}`,
       }
-      
       const { fileName: genName, content: genContent } = generateInspectionFile(category.toLowerCase() as any, mockData)
       finalContent = genContent
       fileName = genName
     }
 
     downloadFile(fileName, finalContent)
-    
     toast({
       title: "تم استخراج التقرير",
       description: `تم تحميل ملف الصنف ${category} بنجاح.`,
@@ -244,9 +270,9 @@ function InspectionForm() {
   const categories = ['R', 'S', 'F', 'P', 'G', 'O']
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-slate-50 w-full">
       <AppSidebar />
-      <SidebarInset className="flex-1 overflow-auto">
+      <SidebarInset className="flex-1 overflow-auto w-full">
         <header className="flex h-16 items-center border-b px-6 bg-white shrink-0 sticky top-0 z-10 shadow-sm">
           <SidebarTrigger />
           <div className="ml-4 flex-1 flex items-center justify-between">
@@ -257,18 +283,18 @@ function InspectionForm() {
           </div>
         </header>
 
-        <main className="p-6 w-full space-y-8">
+        <main className="p-6 w-full max-w-none space-y-8">
           <div className="text-center w-full pt-4">
             <div className="bg-primary p-4 rounded-2xl inline-block mb-4 shadow-xl">
               <Car className="h-10 w-10 text-white" />
             </div>
-            <h1 className="text-3xl font-black text-slate-900 mb-2">إصدار تقرير فني</h1>
+            <h1 className="text-3xl font-black text-slate-900 mb-2 uppercase tracking-tighter">Technical Inspection Studio</h1>
             <div className="bg-primary/10 text-primary px-6 py-2 rounded-full font-black inline-block text-sm">
-              بروتوكول الفحص: {protocol}
+              PROTOCOL: {protocol}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start w-full">
             <div className="lg:col-span-4 space-y-6">
               <Card className="border-none shadow-2xl overflow-hidden rounded-3xl bg-white">
                 <CardHeader className="bg-slate-900 text-white p-6">
@@ -350,10 +376,10 @@ function InspectionForm() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <Clock className="h-4 w-4 text-primary" />
-                        <span className="text-xs font-bold text-slate-700">وقت التقرير الفني (0494)</span>
+                        <span className="text-xs font-bold text-slate-700">وقت التقرير الفني</span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-slate-400 font-bold">وقت الحالي</span>
+                        <span className="text-[10px] text-slate-400 font-bold">الوقت الحالي</span>
                         <Switch 
                           checked={formData.useCurrentTime} 
                           onCheckedChange={(checked) => setFormData({...formData, useCurrentTime: checked})}
@@ -375,110 +401,138 @@ function InspectionForm() {
                     )}
                   </div>
 
-                  <Button onClick={handleDownloadReports} disabled={!isFormValid} className="w-full h-12 text-lg font-black rounded-xl">
-                    <Download className="mr-2 h-5 w-5" /> {uploadedFile ? "تعديل وتحميل" : "تحميل التقرير"}
+                  <Button onClick={handleDownloadReports} disabled={!isFormValid} className="w-full h-12 text-lg font-black rounded-xl shadow-lg">
+                    <Download className="mr-2 h-5 w-5" /> {uploadedFile ? "تعديل وتحميل التقرير" : "تحميل التقرير"}
                   </Button>
                 </CardFooter>
               </Card>
             </div>
 
             <div className="lg:col-span-8">
-              <Card className="border-none shadow-xl overflow-hidden rounded-3xl bg-[#fdfdf3] border border-[#e6e6c8] h-full">
+              <Card className="border-none shadow-xl overflow-hidden rounded-3xl bg-[#fdfdf3] border border-[#e6e6c8] min-h-[600px] w-full">
                 <CardHeader className="bg-[#e9e9d1] border-b border-[#d1d1b5] p-4 flex flex-row items-center justify-between">
                   <CardTitle className="text-sm font-black text-[#6d6d45] flex items-center gap-2 uppercase tracking-tighter">
-                    <Activity className="h-4 w-4" /> Technical Insights
+                    <Activity className="h-4 w-4" /> Technical Insights & Editing
                   </CardTitle>
                   {uploadedFile && (
                     <Badge variant="outline" className="bg-[#6d6d45] text-white border-none text-[10px]">
-                      [MESURES] FROM: {uploadedFile.name}
+                      LIVE EDITOR: {uploadedFile.name}
                     </Badge>
                   )}
                 </CardHeader>
-                <CardContent className="p-4 space-y-6 text-[11px] font-medium text-[#5c5c3d]">
+                <CardContent className="p-6 space-y-8 text-[11px] font-medium text-[#5c5c3d]">
                   {!parsedData ? (
-                    <div className="flex flex-col items-center justify-center py-20 text-[#b5b58c]">
-                      <Gauge className="h-12 w-12 mb-2 opacity-20" />
-                      <p className="font-bold">يرجى رفع ملف لاستخراج المعطيات الفنية</p>
+                    <div className="flex flex-col items-center justify-center py-40 text-[#b5b58c]">
+                      <Gauge className="h-16 w-16 mb-4 opacity-20" />
+                      <p className="font-bold text-lg">يرجى رفع ملف لاستخراج المعطيات الفنية وتعديلها</p>
                     </div>
                   ) : (
-                    <div className="space-y-6 animate-in fade-in duration-500">
-                      <div className="space-y-2">
-                        <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45] flex justify-between">
-                          <span>Opacimètre</span>
-                          <span className="text-[9px] opacity-50">Cat. O</span>
+                    <div className="space-y-10 animate-in fade-in duration-500">
+                      {/* Section P - Editable */}
+                      <div className="bg-white/50 p-6 rounded-2xl border border-[#e6e6c8] space-y-4">
+                        <p className="font-black border-b border-[#e6e6c8] pb-2 text-[#6d6d45] flex justify-between items-center">
+                          <span className="flex items-center gap-2"><Edit3 className="h-4 w-4" /> Rabattement (P) - OG / OD Editor</span>
+                          <span className="text-[10px] bg-[#6d6d45] text-white px-2 py-0.5 rounded">EDITABLE</span>
                         </p>
-                        <div className="grid grid-cols-4 md:grid-cols-7 gap-2">
-                          <div className="flex items-center gap-1"><span>1er</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0533'] || '-'}</span></div>
-                          <div className="flex items-center gap-1"><span>2ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0534'] || '-'}</span></div>
-                          <div className="flex items-center gap-1"><span>3ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0535'] || '-'}</span></div>
-                          <div className="flex items-center gap-1"><span>4ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0536'] || '-'}</span></div>
-                          <div className="flex items-center gap-1"><span>5ème</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0537'] || '-'}</span></div>
-                          <div className="flex items-center gap-1 col-span-2"><span>Moyenne m-1</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0538'] || '-'}</span></div>
-                          <div className="flex items-center gap-1"><span>K</span> <span className="bg-white border px-1 min-w-[30px]">{parsedData['0539'] || '-'}</span></div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45] flex justify-between">
-                          <span>Frein de service & Stationnement</span>
-                          <span className="text-[9px] opacity-50">Cat. F</span>
-                        </p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          <div className="space-y-1">
-                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">Forces verticales</div>
-                            <div className="flex justify-between"><span>AV</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0422'] || '-'}</span> <span>AR</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0425'] || '-'}</span></div>
-                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63] mt-2">Forces DaN</div>
-                            <div className="flex justify-between"><span>AVG</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0430'] || '-'}</span> <span>AVD</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0432'] || '-'}</span></div>
-                            <div className="flex justify-between"><span>ARG</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0431'] || '-'}</span> <span>ARD</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0433'] || '-'}</span></div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                          <div className="space-y-3">
+                            <Label className="text-[10px] font-bold text-[#8e8e63]">OG (%) [0491]</Label>
+                            <div className="flex gap-2">
+                              <Input 
+                                value={editedData['MESURES_0491'] ?? parsedData['MESURES_0491'] ?? '-'} 
+                                onChange={(e) => handleEditValue('MESURES_0491', e.target.value)}
+                                className="h-10 font-bold text-lg text-center bg-white border-[#d1d1b5]"
+                              />
+                              <div className="flex flex-col gap-1 w-24">
+                                <Label className="text-[8px] text-center opacity-50 uppercase">CRC Code</Label>
+                                <Input 
+                                  value={editedData['CRC_0491'] ?? parsedData['CRC_0491'] ?? '-'} 
+                                  onChange={(e) => handleEditValue('CRC_0491', e.target.value)}
+                                  className="h-7 text-[10px] text-center bg-slate-50 font-mono"
+                                />
+                              </div>
+                            </div>
                           </div>
                           <div className="space-y-3">
-                            <div>
-                              <p className="text-[9px] font-bold text-[#8e8e63] mb-1">Efficacité Stationnement (%)</p>
-                              <div className="bg-white border px-2 py-0.5 text-center font-black text-xs">{parsedData['0426'] || '-'}</div>
-                            </div>
-                            <div>
-                              <p className="text-[9px] font-bold text-[#8e8e63] mb-1">Ripage (Cat. R)</p>
-                              <div className="bg-white border px-2 py-0.5 text-center">{parsedData['0401'] || '-'} m/km</div>
+                            <Label className="text-[10px] font-bold text-[#8e8e63]">OD (%) [0493]</Label>
+                            <div className="flex gap-2">
+                              <Input 
+                                value={editedData['MESURES_0493'] ?? parsedData['MESURES_0493'] ?? '-'} 
+                                onChange={(e) => handleEditValue('MESURES_0493', e.target.value)}
+                                className="h-10 font-bold text-lg text-center bg-white border-[#d1d1b5]"
+                              />
+                              <div className="flex flex-col gap-1 w-24">
+                                <Label className="text-[8px] text-center opacity-50 uppercase">CRC Code</Label>
+                                <Input 
+                                  value={editedData['CRC_0493'] ?? parsedData['CRC_0493'] ?? '-'} 
+                                  onChange={(e) => handleEditValue('CRC_0493', e.target.value)}
+                                  className="h-7 text-[10px] text-center bg-slate-50 font-mono"
+                                />
+                              </div>
                             </div>
                           </div>
                         </div>
                       </div>
 
-                      <div className="space-y-2">
-                        <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45] flex justify-between">
-                          <span>Suspension</span>
-                          <span className="text-[9px] opacity-50">Cat. S</span>
-                        </p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          <div className="space-y-1">
-                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">Efficacité (%)</div>
-                            <div className="flex justify-between"><span>AVG</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0410'] || '-'}</span> <span>AVD</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0413'] || '-'}</span></div>
-                            <div className="flex justify-between"><span>ARG</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0411'] || '-'}</span> <span>ARD</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0414'] || '-'}</span></div>
-                          </div>
-                          <div className="space-y-1">
-                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">Dissymétrie (%)</div>
-                            <div className="flex justify-between"><span>Essieu AV</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0412'] || '-'}</span></div>
-                            <div className="flex justify-between"><span>Essieu AR</span> <span className="bg-white border px-1 min-w-[40px] text-center">{parsedData['0415'] || '-'}</span></div>
-                          </div>
+                      {/* Other sections (Read-only for now or semi-editable) */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                         {/* Opacimetre */}
+                         <div className="space-y-2">
+                            <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Opacimètre (O)</p>
+                            <div className="grid grid-cols-4 gap-2">
+                              {['0533', '0534', '0535', '0536', '0537', '0538', '0539'].map(k => (
+                                <div key={k} className="flex flex-col">
+                                  <span className="text-[8px] opacity-60">{k}</span>
+                                  <span className="bg-white border border-[#d1d1b5] px-1 py-1 text-center font-bold">{parsedData[`MESURES_${k}`] || '-'}</span>
+                                </div>
+                              ))}
+                            </div>
+                         </div>
+
+                         {/* Ripage */}
+                         <div className="space-y-2">
+                            <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Ripage (R)</p>
+                            <div className="flex items-center gap-4">
+                              <div className="flex-1">
+                                <span className="text-[8px] opacity-60">0401 (m/km)</span>
+                                <div className="bg-white border border-[#d1d1b5] py-2 text-center font-black text-lg">{parsedData['MESURES_0401'] || '-'}</div>
+                              </div>
+                              <div className="flex-1">
+                                <span className="text-[8px] opacity-60">0403 (Time)</span>
+                                <div className="bg-slate-50 border border-[#d1d1b5] py-2 text-center text-[10px] font-mono truncate px-1">
+                                  {parsedData['MESURES_0403'] || '-'}
+                                </div>
+                              </div>
+                            </div>
+                         </div>
+                      </div>
+
+                      <div className="space-y-4">
+                        <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45]">Freinage & Suspension (F/S)</p>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                           <div className="space-y-2">
+                              <p className="text-[9px] font-bold opacity-50">Vertical Forces (AV/AR)</p>
+                              <div className="flex gap-2">
+                                <div className="flex-1 bg-white border p-1 text-center">AV: {parsedData['MESURES_0422'] || '-'}</div>
+                                <div className="flex-1 bg-white border p-1 text-center">AR: {parsedData['MESURES_0425'] || '-'}</div>
+                              </div>
+                           </div>
+                           <div className="space-y-2">
+                              <p className="text-[9px] font-bold opacity-50">Efficiency %</p>
+                              <div className="bg-[#6d6d45] text-white p-2 rounded-lg text-center font-black text-xl">
+                                {parsedData['MESURES_0426'] || '-'} %
+                              </div>
+                           </div>
+                           <div className="space-y-2">
+                              <p className="text-[9px] font-bold opacity-50">Suspension Dissymétrie</p>
+                              <div className="flex flex-col gap-1">
+                                <div className="bg-white border p-1 flex justify-between"><span>AV:</span> <span>{parsedData['MESURES_0412'] || '-'}%</span></div>
+                                <div className="bg-white border p-1 flex justify-between"><span>AR:</span> <span>{parsedData['MESURES_0415'] || '-'}%</span></div>
+                              </div>
+                           </div>
                         </div>
                       </div>
 
-                      <div className="space-y-2">
-                        <p className="font-black border-b border-[#e6e6c8] pb-1 text-[#6d6d45] flex justify-between">
-                          <span>Rabattement feux de croisement</span>
-                          <span className="text-[9px] opacity-50">Cat. P</span>
-                        </p>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          <div className="space-y-1">
-                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">OG (%) [0491]</div>
-                            <div className="bg-white border px-2 py-1 text-center font-bold text-sm">{parsedData['0491'] || '-'}</div>
-                          </div>
-                          <div className="space-y-1">
-                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">OD (%) [0493]</div>
-                            <div className="bg-white border px-2 py-1 text-center font-bold text-sm">{parsedData['0493'] || '-'}</div>
-                          </div>
-                        </div>
-                      </div>
                     </div>
                   )}
                 </CardContent>
@@ -493,7 +547,7 @@ function InspectionForm() {
 
 export default function NewInspectionPage() {
   return (
-    <Suspense fallback={<div className="p-6 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>}>
+    <Suspense fallback={<div className="p-6 flex justify-center w-full"><Loader2 className="animate-spin text-primary" /></div>}>
       <InspectionForm />
     </Suspense>
   )
