@@ -9,7 +9,7 @@ export function formatTechnicalTimestamp(date: Date): string {
   return `${pad(date.getDate())}${pad(date.getMonth() + 1)}${date.getFullYear()}${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }
 
-export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r' | 'S', data: ValidateInspectionDataInput): { fileName: string, content: string } {
+export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r' | 'g' | 'O', data: ValidateInspectionDataInput): { fileName: string, content: string } {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const techTimestamp = formatTechnicalTimestamp(new Date());
   const baseName = `inspection_${data.vehicle.vin}_${timestamp}`;
@@ -21,22 +21,6 @@ export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r' | 'S', 
   const categoryInfo = `CATEGORY=${category}\n`;
 
   switch (type.toLowerCase()) {
-    case 'p': // Preliminary
-      ext = '.p';
-      content = `[PRELIMINARY_DATA]\nPROTOCOL=${data.protocol}\n${categoryInfo}VIN=${data.vehicle.vin}\nMAKE=${data.vehicle.make}\nMODEL=${data.vehicle.model}\nYEAR=${data.vehicle.year}\n${plInfo}DATE=${data.inspectionDate}\nOWNER=${data.inspectorName}`;
-      break;
-    case 'o': // Observations
-      ext = '.o';
-      content = `[OBSERVATIONS]\n${categoryInfo}${data.inspectionItems.length > 0 ? data.inspectionItems.map(item => `${item.component}=${item.status}|${item.notes || ''}`).join('\n') : 'NO_ITEMS'}\nOVERALL_CONDITION=${data.overallCondition}`;
-      break;
-    case 'f': // Final
-      ext = '.f';
-      content = `[FINAL_REPORT]\n${categoryInfo}STATUS=READY\nCERTIFIED_BY=${data.inspectorName}\nTIMESTAMP=${new Date().toISOString()}`;
-      break;
-    case 's_stat': // Statistics/Measurements (Internal name to avoid conflict with 's' category)
-      ext = '.s';
-      content = `[STATISTICS]\n${categoryInfo}ODOMETER=${data.vehicle.odometer}\n${data.inspectionItems.filter(i => i.measurement).map(i => `${i.component}_VAL=${i.measurement}`).join('\n')}`;
-      break;
     case 'r': // Technical Report R
       ext = '.r';
       content = `[MESURES]
@@ -69,6 +53,68 @@ export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r' | 'S', 
 0416=${new Date().getFullYear()}
 0320=${data.vehicle.crcNumber || ''}`;
       break;
+    case 'f': // Technical Report F
+      ext = '.f';
+      content = `[MESURES]
+0422=0703
+0425=0458
+0426=1161
+0427=${techTimestamp}
+0430=251
+0431=235
+0432=251
+0433=235
+0434=006
+0438=149
+0439=119
+0440=149
+0441=119
+0442=020
+0446=065
+0450=${techTimestamp}
+0460=157
+0461=127
+0463=157
+0464=127
+0465=024
+0468=${techTimestamp}
+0320=${data.vehicle.materialNumber || ''}.F
+[CRC]
+0422=506
+0425=535
+0426=505
+0427=2058
+0430=303
+0431=311
+0432=303
+0433=311
+0434=306
+0438=324
+0439=318
+0440=324
+0441=318
+0442=292
+0446=315
+0450=2058
+0460=320
+0461=314
+0463=320
+0464=314
+0465=304
+0468=2058
+0320=${data.vehicle.crcNumber || ''}`;
+      break;
+    case 'p':
+      ext = '.p';
+      content = `[PRELIMINARY_DATA]\nPROTOCOL=${data.protocol}\n${categoryInfo}VIN=${data.vehicle.vin}\nMAKE=${data.vehicle.make}\nMODEL=${data.vehicle.model}\nYEAR=${data.vehicle.year}\n${plInfo}DATE=${data.inspectionDate}\nOWNER=${data.inspectorName}`;
+      break;
+    case 'o':
+      ext = '.o';
+      content = `[OBSERVATIONS]\n${categoryInfo}${data.inspectionItems.length > 0 ? data.inspectionItems.map(item => `${item.component}=${item.status}|${item.notes || ''}`).join('\n') : 'NO_ITEMS'}\nOVERALL_CONDITION=${data.overallCondition}`;
+      break;
+    default:
+      ext = `.${type.toLowerCase()}`;
+      content = `[DATA]\nCATEGORY=${category}\nMATERIAL=${data.vehicle.materialNumber || ''}\nCRC=${data.vehicle.crcNumber || ''}\nTIMESTAMP=${techTimestamp}`;
   }
 
   return {

@@ -83,11 +83,16 @@ function InspectionForm() {
       // Second check for CRC 0320 (usually without extension)
       content = content.replace(/(\[CRC\][\s\S]*?0320=)(.*)/g, `$1${formData.crcNumber}`)
       
-      // Handle timestamp fields (0403 for R, 0416 for S)
+      // Handle timestamp fields for different categories
       if (category === 'R') {
         content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
       } else if (category === 'S') {
         content = content.replace(/(0416=)(.*)/g, `$1${techTimestamp}`)
+      } else if (category === 'F') {
+        // Category F has three timestamp fields
+        content = content.replace(/(0427=)(.*)/g, `$1${techTimestamp}`)
+        content = content.replace(/(0450=)(.*)/g, `$1${techTimestamp}`)
+        content = content.replace(/(0468=)(.*)/g, `$1${techTimestamp}`)
       }
 
       finalContent = content
@@ -164,14 +169,14 @@ function InspectionForm() {
                 </div>
                 <div className="text-center">
                   <p className="font-bold text-slate-600">اضغط لرفع الملف</p>
-                  <p className="text-xs text-slate-400">يدعم ملفات النص والـ .r أو .s</p>
+                  <p className="text-xs text-slate-400">يدعم ملفات النص والـ .r أو .s أو .f</p>
                 </div>
                 <input 
                   type="file" 
                   ref={fileInputRef} 
                   onChange={handleFileChange} 
                   className="hidden" 
-                  accept=".r,.s,.txt"
+                  accept=".r,.s,.f,.txt"
                 />
               </div>
             ) : (
