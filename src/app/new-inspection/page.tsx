@@ -1,4 +1,3 @@
-
 "use client"
 
 import { useState, useEffect, Suspense, useRef } from "react"
@@ -205,7 +204,7 @@ function InspectionForm() {
             <h1 className="text-xl font-bold text-primary">Technical Report Forge</h1>
             <Button variant="ghost" size="sm" onClick={handleResetForm} className="text-slate-400 hover:text-primary gap-2 font-bold">
               <RotateCcw className="h-4 w-4" /> إعادة تعيين
-            </ ambassador>
+            </Button>
           </div>
         </header>
 
