@@ -9,12 +9,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { 
   Download, 
   Loader2, 
   Hash,
   Binary,
-  FileDown
+  FileDown,
+  Layers
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { generateInspectionFile, downloadFile } from "@/lib/file-generator"
@@ -28,6 +30,7 @@ function InspectionForm() {
     protocol: protocol,
     materialNumber: "",
     crcNumber: "",
+    category: "",
   })
 
   useEffect(() => {
@@ -36,14 +39,24 @@ function InspectionForm() {
     }
   }, [protocol])
 
+  const isFormValid = formData.category !== "" && (protocol !== "PL" || (formData.materialNumber !== "" && formData.crcNumber !== ""))
+
   const handleDownloadReports = () => {
-    // نستخدم بيانات افتراضية للحقول المحذوفة لضمان عمل منشئ الملفات
+    if (!formData.category) {
+      toast({
+        variant: "destructive",
+        title: "خطأ في البيانات",
+        description: "يرجى اختيار أحد التصنيفات (R, S, F, P, G, O) أولاً.",
+      })
+      return
+    }
+
     const mockData: any = {
       protocol: formData.protocol,
       vehicle: {
-        make: "Standard",
-        model: "Vehicle",
-        vin: "VIN-REQUIRED-001",
+        make: "Technical",
+        model: "Forge",
+        vin: "FORGE-REF-" + formData.category,
         year: 2024,
         odometer: 0,
         vehicleType: "car",
@@ -53,7 +66,7 @@ function InspectionForm() {
       inspectionDate: new Date().toISOString(),
       inspectorName: "Technical Forge",
       inspectionItems: [],
-      overallCondition: "Inspection Completed",
+      overallCondition: `Category: ${formData.category}`,
     }
 
     const formats: ('p' | 'o' | 'f' | 's' | 'r')[] = ['p', 'o', 'f', 's', 'r']
@@ -64,9 +77,11 @@ function InspectionForm() {
     
     toast({
       title: "تم استخراج الملفات",
-      description: "تم تحميل ملفات الفحص التقني بنجاح.",
+      description: `تم تحميل ملفات الفحص بنجاح تحت تصنيف ${formData.category}.`,
     })
   }
+
+  const categories = ['R', 'S', 'F', 'P', 'G', 'O']
 
   return (
     <main className="p-6 max-w-2xl mx-auto w-full flex flex-col items-center justify-center min-h-[calc(100vh-100px)]">
@@ -83,12 +98,36 @@ function InspectionForm() {
             <FileDown className="h-6 w-6" />
             إصدار التقرير الفني
           </CardTitle>
-          <CardDescription className="text-primary-foreground/80">يرجى إدخال البيانات المطلوبة لإتمام العملية.</CardDescription>
+          <CardDescription className="text-primary-foreground/80">يرجى تحديد التصنيف وإدخال البيانات المطلوبة.</CardDescription>
         </CardHeader>
         
         <CardContent className="p-8 space-y-8">
-          {protocol === "PL" ? (
-            <div className="grid grid-cols-1 gap-6">
+          {/* Category Selection - Mandatory */}
+          <div className="space-y-4">
+            <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
+              <Layers className="h-5 w-5 text-primary" /> نوع التصنيف (إجباري)
+            </Label>
+            <RadioGroup 
+              value={formData.category} 
+              onValueChange={(val) => setFormData({...formData, category: val})}
+              className="grid grid-cols-3 sm:grid-cols-6 gap-2"
+            >
+              {categories.map((cat) => (
+                <div key={cat} className="flex flex-col items-center gap-2 border p-3 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                  <RadioGroupItem value={cat} id={`cat-${cat}`} className="sr-only" />
+                  <Label 
+                    htmlFor={`cat-${cat}`} 
+                    className={`text-2xl font-black cursor-pointer ${formData.category === cat ? 'text-primary' : 'text-slate-400'}`}
+                  >
+                    {cat}
+                  </Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
+
+          {protocol === "PL" && (
+            <div className="grid grid-cols-1 gap-6 pt-4 border-t">
               <div className="space-y-3">
                 <Label htmlFor="material" className="flex items-center gap-2 text-lg font-bold text-slate-700">
                   <Hash className="h-5 w-5 text-primary" /> رقم المتيريال (Material No.)
@@ -115,10 +154,6 @@ function InspectionForm() {
                 />
               </div>
             </div>
-          ) : (
-            <div className="text-center py-10">
-              <p className="text-muted-foreground font-medium">هذا البروتوكول جاهز للتصدير المباشر.</p>
-            </div>
           )}
         </CardContent>
 
@@ -126,7 +161,12 @@ function InspectionForm() {
           <Button 
             onClick={handleDownloadReports} 
             size="lg"
-            className="w-full h-16 text-xl font-black bg-accent text-accent-foreground hover:bg-accent/90 shadow-lg rounded-xl transition-all hover:scale-[1.02]"
+            disabled={!isFormValid}
+            className={`w-full h-16 text-xl font-black shadow-lg rounded-xl transition-all ${
+              isFormValid 
+              ? "bg-accent text-accent-foreground hover:bg-accent/90 hover:scale-[1.02]" 
+              : "bg-slate-300 text-slate-500 cursor-not-allowed"
+            }`}
           >
             <Download className="mr-3 h-6 w-6" /> تحميل ملفات التقرير
           </Button>
@@ -134,7 +174,7 @@ function InspectionForm() {
       </Card>
       
       <p className="mt-8 text-sm text-muted-foreground italic text-center">
-        سيقوم النظام بإنشاء ملفات (.p, .o, .f, .s, .r) بشكل تلقائي.
+        سيقوم النظام بإنشاء ملفات (.p, .o, .f, .s, .r) بشكل تلقائي بناءً على التصنيف المختار.
       </p>
     </main>
   )
