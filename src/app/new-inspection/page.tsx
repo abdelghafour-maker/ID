@@ -22,19 +22,11 @@ import {
   FileText,
   X,
   Save,
-  Library,
   Sparkles,
   RotateCcw
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { generateInspectionFile, downloadFile, formatTechnicalTimestamp } from "@/lib/file-generator"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 
 function InspectionForm() {
   const { toast } = useToast()
@@ -50,38 +42,36 @@ function InspectionForm() {
   })
 
   const [uploadedFile, setUploadedFile] = useState<{ name: string, content: string } | null>(null)
-  const [savedStandards, setSavedStandards] = useState<any[]>([])
+  const [library, setLibrary] = useState<any>({})
 
+  // تحميل المكتبة عند البدء
   useEffect(() => {
-    if (protocol) {
-      setFormData(prev => ({ ...prev, protocol }))
-      loadSavedStandards(protocol)
-    }
-  }, [protocol])
+    const saved = JSON.parse(localStorage.getItem('tech_forge_library_v2') || '{}')
+    setLibrary(saved)
+  }, [])
 
-  // جلب تلقائي للبيانات عند تغيير الفئة (Category)
+  // الجلب التلقائي للبيانات عند تغيير الفئة (Category)
   useEffect(() => {
-    if (formData.category && savedStandards.length > 0) {
-      // البحث عن آخر سجل محفوظ لهذه الفئة في هذا البروتوكول
-      const match = [...savedStandards].reverse().find(s => s.category === formData.category)
-      if (match) {
-        setFormData(prev => ({
-          ...prev,
-          materialNumber: match.materialNumber,
-          crcNumber: match.crcNumber
-        }))
-        toast({
-          title: "تم الجلب التلقائي",
-          description: `تم تعبئة بيانات الفئة ${formData.category} من المكتبة.`,
-        })
-      }
+    if (formData.category && library[protocol] && library[protocol][formData.category]) {
+      const data = library[protocol][formData.category]
+      setFormData(prev => ({
+        ...prev,
+        materialNumber: data.materialNumber,
+        crcNumber: data.crcNumber
+      }))
+      toast({
+        title: "تم الجلب التلقائي",
+        description: `تم تعبئة بيانات الصنف ${formData.category} المحفوظة مسبقاً.`,
+      })
+    } else if (formData.category) {
+      // إذا لم توجد بيانات للصنف المختار، نقوم بتصفير الحقول للسماح بإدخال جديد
+      setFormData(prev => ({
+        ...prev,
+        materialNumber: "",
+        crcNumber: ""
+      }))
     }
-  }, [formData.category, savedStandards, toast])
-
-  const loadSavedStandards = (proto: string) => {
-    const saved = JSON.parse(localStorage.getItem('tech_forge_standards') || '{}')
-    setSavedStandards(saved[proto] || [])
-  }
+  }, [formData.category, protocol, library, toast])
 
   const handleResetForm = () => {
     setFormData({
@@ -102,56 +92,27 @@ function InspectionForm() {
       toast({
         variant: "destructive",
         title: "بيانات ناقصة",
-        description: "يرجى اختيار الفئة وإدخال رقم المتيريال والـ CRC أولاً.",
+        description: "يرجى اختيار الصنف وإدخال رقم المتيريال والـ CRC أولاً.",
       })
       return
     }
 
-    const saved = JSON.parse(localStorage.getItem('tech_forge_standards') || '{}')
-    if (!saved[protocol]) saved[protocol] = []
+    const updatedLibrary = { ...library }
+    if (!updatedLibrary[protocol]) updatedLibrary[protocol] = {}
     
-    // منع التكرار لنفس الفئة والقيم
-    const isDuplicate = saved[protocol].some((s: any) => 
-      s.category === formData.category && 
-      s.materialNumber === formData.materialNumber && 
-      s.crcNumber === formData.crcNumber
-    )
-
-    if (isDuplicate) {
-      toast({
-        description: "هذه البيانات محفوظة بالفعل في المكتبة.",
-      })
-      return
-    }
-
-    const newEntry = {
-      id: Date.now().toString(),
+    updatedLibrary[protocol][formData.category] = {
       materialNumber: formData.materialNumber,
       crcNumber: formData.crcNumber,
-      category: formData.category,
-      label: `${formData.category} - متيريال: ${formData.materialNumber}`
+      updatedAt: new Date().toISOString()
     }
 
-    saved[protocol].push(newEntry)
-    localStorage.setItem('tech_forge_standards', JSON.stringify(saved))
-    loadSavedStandards(protocol)
+    localStorage.setItem('tech_forge_library_v2', JSON.stringify(updatedLibrary))
+    setLibrary(updatedLibrary)
     
     toast({
       title: "تم الحفظ",
-      description: `تم حفظ إعدادات الفئة ${formData.category} في المكتبة.`,
+      description: `تم حفظ بيانات الصنف ${formData.category} في المكتبة بنجاح.`,
     })
-  }
-
-  const handleLoadStandard = (id: string) => {
-    const standard = savedStandards.find(s => s.id === id)
-    if (standard) {
-      setFormData(prev => ({
-        ...prev,
-        materialNumber: standard.materialNumber,
-        crcNumber: standard.crcNumber,
-        category: standard.category || prev.category
-      }))
-    }
   }
 
   const isFormValid = formData.category !== "" && formData.materialNumber !== "" && formData.crcNumber !== ""
@@ -185,23 +146,18 @@ function InspectionForm() {
 
     if (uploadedFile) {
       let content = uploadedFile.content
-      // استبدال رقم المتيريال في محتويات الملف المرفوع
+      // استبدال رقم المتيريال والـ CRC
       content = content.replace(/(0320=)(.*)(\.)([RSFPG O])/gi, `$1${formData.materialNumber}$3${category}`)
-      // استبدال الـ CRC في محتويات الملف المرفوع
       content = content.replace(/(\[CRC\][\s\S]*?0320=)(.*)/g, `$1${formData.crcNumber}`)
       
       // تحديث الطوابع الزمنية بناءً على الفئة
-      if (category === 'R') {
-        content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
-      } else if (category === 'S') {
-        content = content.replace(/(0416=)(.*)/g, `$1${techTimestamp}`)
-      } else if (category === 'F') {
+      if (category === 'R') content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
+      else if (category === 'S') content = content.replace(/(0416=)(.*)/g, `$1${techTimestamp}`)
+      else if (category === 'F') {
         content = content.replace(/(0427=)(.*)/g, `$1${techTimestamp}`)
         content = content.replace(/(0450=)(.*)/g, `$1${techTimestamp}`)
         content = content.replace(/(0468=)(.*)/g, `$1${techTimestamp}`)
-      } else if (category === 'O') {
-        content = content.replace(/(0543=)(.*)/g, `$1${techTimestamp}`)
-      }
+      } else if (category === 'O') content = content.replace(/(0543=)(.*)/g, `$1${techTimestamp}`)
 
       finalContent = content
       fileName = uploadedFile.name
@@ -233,7 +189,7 @@ function InspectionForm() {
     
     toast({
       title: "تم استخراج ملف التقرير",
-      description: `تم تعديل وتحميل الملف بنجاح للفئة ${category}.`,
+      description: `تم تعديل وتحميل ملف الصنف ${category} بنجاح.`,
     })
   }
 
@@ -249,7 +205,7 @@ function InspectionForm() {
             <h1 className="text-xl font-bold text-primary">Technical Report Forge</h1>
             <Button variant="ghost" size="sm" onClick={handleResetForm} className="text-slate-400 hover:text-primary gap-2 font-bold">
               <RotateCcw className="h-4 w-4" /> إعادة تعيين
-            </Button>
+            </ ambassador>
           </div>
         </header>
 
@@ -270,72 +226,14 @@ function InspectionForm() {
                 <div>
                   <CardTitle className="text-xl font-bold flex items-center gap-2">
                     <FileDown className="h-6 w-6 text-accent" />
-                    بيانات التقرير المطلوب
+                    بيانات الصنف المطلوبة
                   </CardTitle>
-                  <CardDescription className="text-slate-400">سيتم جلب البيانات تلقائياً عند اختيار الفئة.</CardDescription>
+                  <CardDescription className="text-slate-400">سيتم جلب بيانات الصنف المحفوظة تلقائياً.</CardDescription>
                 </div>
-                {savedStandards.length > 0 && (
-                  <Select onValueChange={handleLoadStandard}>
-                    <SelectTrigger className="w-[180px] bg-white/10 border-white/20 text-white font-bold rounded-xl h-11">
-                      <Library className="h-4 w-4 mr-2" />
-                      <SelectValue placeholder="تبديل يدوي" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl border-none shadow-xl">
-                      {savedStandards.map((s) => (
-                        <SelectItem key={s.id} value={s.id} className="font-bold">
-                          {s.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
               </div>
             </CardHeader>
             
             <CardContent className="p-8 space-y-8">
-              {/* رفع ملف مرجعي */}
-              <div className="space-y-4">
-                <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
-                  <Upload className="h-5 w-5 text-primary" /> رفع ملف مرجعي (اختياري)
-                </Label>
-                {!uploadedFile ? (
-                  <div 
-                    onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-primary hover:bg-primary/5 transition-all group"
-                  >
-                    <div className="bg-slate-100 p-4 rounded-full group-hover:bg-primary/10 transition-colors">
-                      <Upload className="h-8 w-8 text-slate-400 group-hover:text-primary" />
-                    </div>
-                    <div className="text-center">
-                      <p className="font-bold text-slate-600">اضغط لرفع الملف</p>
-                      <p className="text-xs text-slate-400">يدعم ملفات النص والـ .r أو .s أو .f أو .o</p>
-                    </div>
-                    <input 
-                      type="file" 
-                      ref={fileInputRef} 
-                      onChange={handleFileChange} 
-                      className="hidden" 
-                      accept=".r,.s,.f,.o,.txt"
-                    />
-                  </div>
-                ) : (
-                  <div className="bg-slate-50 border-2 border-primary/20 rounded-2xl p-4 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="bg-primary/10 p-2 rounded-lg">
-                        <FileText className="h-6 w-6 text-primary" />
-                      </div>
-                      <div>
-                        <p className="font-bold text-slate-700 text-sm truncate max-w-[200px]">{uploadedFile.name}</p>
-                        <p className="text-[10px] text-slate-400 uppercase font-bold">تم التحميل بنجاح</p>
-                      </div>
-                    </div>
-                    <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="text-slate-400 hover:text-destructive rounded-full">
-                      <X className="h-5 w-5" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-
               {/* اختيار التصنيف */}
               <div className="space-y-4">
                 <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
@@ -364,6 +262,48 @@ function InspectionForm() {
                 </RadioGroup>
               </div>
 
+              {/* رفع ملف مرجعي */}
+              <div className="space-y-4">
+                <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
+                  <Upload className="h-5 w-5 text-primary" /> رفع ملف مرجعي (اختياري)
+                </Label>
+                {!uploadedFile ? (
+                  <div 
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-primary hover:bg-primary/5 transition-all group"
+                  >
+                    <div className="bg-slate-100 p-4 rounded-full group-hover:bg-primary/10 transition-colors">
+                      <Upload className="h-8 w-8 text-slate-400 group-hover:text-primary" />
+                    </div>
+                    <div className="text-center">
+                      <p className="font-bold text-slate-600">اضغط لرفع الملف</p>
+                      <p className="text-xs text-slate-400">سيتم تعديل القيم داخل الملف المرفوع</p>
+                    </div>
+                    <input 
+                      type="file" 
+                      ref={fileInputRef} 
+                      onChange={handleFileChange} 
+                      className="hidden" 
+                    />
+                  </div>
+                ) : (
+                  <div className="bg-slate-50 border-2 border-primary/20 rounded-2xl p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="bg-primary/10 p-2 rounded-lg">
+                        <FileText className="h-6 w-6 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-bold text-slate-700 text-sm truncate max-w-[200px]">{uploadedFile.name}</p>
+                        <p className="text-[10px] text-slate-400 uppercase font-bold">تم التحميل</p>
+                      </div>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="text-slate-400 hover:text-destructive rounded-full">
+                      <X className="h-5 w-5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+
               {/* مدخلات المتيريال والـ CRC */}
               <div className="grid grid-cols-1 gap-6 pt-6 border-t border-slate-100">
                 <div className="space-y-3">
@@ -377,7 +317,7 @@ function InspectionForm() {
                       onClick={handleSaveToLibrary}
                       className="text-primary font-bold hover:bg-primary/10 gap-1 rounded-lg"
                     >
-                      <Save className="h-4 w-4" /> حفظ في المكتبة
+                      <Save className="h-4 w-4" /> حفظ التعديل
                     </Button>
                   </div>
                   <div className="relative">
@@ -386,9 +326,9 @@ function InspectionForm() {
                       placeholder="أدخل الرقم هنا" 
                       value={formData.materialNumber} 
                       onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
-                      className="h-14 text-lg border-2 border-slate-100 focus:border-primary focus:ring-0 rounded-xl bg-slate-50/30"
+                      className="h-14 text-lg border-2 border-slate-100 focus:border-primary focus:ring-0 rounded-xl bg-slate-50/30 font-mono"
                     />
-                    {formData.category && savedStandards.some(s => s.category === formData.category) && (
+                    {formData.category && library[protocol]?.[formData.category] && (
                       <div className="absolute left-3 top-1/2 -translate-y-1/2">
                         <Sparkles className="h-5 w-5 text-accent animate-pulse" />
                       </div>
@@ -405,7 +345,7 @@ function InspectionForm() {
                     placeholder="أدخل رقم الـ CRC" 
                     value={formData.crcNumber} 
                     onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} 
-                    className="h-14 text-lg border-2 border-slate-100 focus:border-primary focus:ring-0 rounded-xl bg-slate-50/30"
+                    className="h-14 text-lg border-2 border-slate-100 focus:border-primary focus:ring-0 rounded-xl bg-slate-50/30 font-mono"
                   />
                 </div>
               </div>
