@@ -41,7 +41,7 @@ function InspectionForm() {
   })
 
   const [uploadedFile, setUploadedFile] = useState<{ name: string, content: string } | null>(null)
-  const [library, setLibrary] = useState<any>({})
+  const [library, setLibrary] = useState<any>({ PL: {}, VL1: {}, VL2: {} })
 
   // استخراج البيانات التقنية من الملف للعرض بشكل ديناميكي
   const parsedData = useMemo(() => {
@@ -62,7 +62,7 @@ function InspectionForm() {
   }, [uploadedFile]);
 
   useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem('tech_forge_library_v3') || '{}')
+    const saved = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}')
     setLibrary(saved)
   }, [])
 
@@ -117,7 +117,7 @@ function InspectionForm() {
       updatedAt: new Date().toISOString()
     }
 
-    localStorage.setItem('tech_forge_library_v3', JSON.stringify(updatedLibrary))
+    localStorage.setItem('tech_forge_library_v4', JSON.stringify(updatedLibrary))
     setLibrary(updatedLibrary)
     
     toast({
@@ -158,8 +158,16 @@ function InspectionForm() {
     if (uploadedFile) {
       let content = uploadedFile.content
       // استبدال رقم المتيريال والـ CRC في الملف المرفوع
-      content = content.replace(/(0320=)(.*)(\.)([RSFPG O])/gi, `$1${formData.materialNumber}$3$4`)
-      content = content.replace(/(\[CRC\][\s\S]*?0320=)(.*)/g, `$1${formData.crcNumber}`)
+      // البحث عن السطور التي تبدأ بـ 0320= واستبدال القيمة
+      const lines = content.split('\n');
+      const updatedLines = lines.map(line => {
+        if (line.trim().startsWith('0320=')) {
+          const isCRC = content.indexOf('[CRC]') !== -1 && content.indexOf(line) > content.indexOf('[CRC]');
+          return isCRC ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
+        }
+        return line;
+      });
+      content = updatedLines.join('\n');
       
       // تحديث الوقت بناءً على الصنف
       if (category === 'R') content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
@@ -221,7 +229,7 @@ function InspectionForm() {
           </div>
         </header>
 
-        <main className="p-6 max-w-5xl mx-auto w-full space-y-8">
+        <main className="p-6 max-w-6xl mx-auto w-full space-y-8">
           <div className="text-center w-full pt-4">
             <div className="bg-primary p-4 rounded-2xl inline-block mb-4 shadow-xl">
               <Car className="h-10 w-10 text-white" />
@@ -409,10 +417,39 @@ function InspectionForm() {
                           <span>Rabattement feux de croisement</span>
                           <span className="text-[9px] opacity-50">Cat. P</span>
                         </p>
-                        <div className="flex gap-8">
-                          <div className="flex items-center gap-2"><span>Gauche (%)</span> <span className="bg-white border px-2 py-0.5 min-w-[40px] text-center font-bold">{parsedData['0405'] || '-'}</span></div>
-                          <div className="flex items-center gap-2"><span>Droite (%)</span> <span className="bg-white border px-2 py-0.5 min-w-[40px] text-center font-bold">{parsedData['0406'] || '-'}</span></div>
-                          <div className="flex items-center gap-2"><span>Hauteur (m)</span> <span className="bg-white border px-2 py-0.5 min-w-[40px] text-center font-bold">{parsedData['0407'] || '-'}</span></div>
+                        <div className="grid grid-cols-4 gap-3">
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[9px] text-[#8e8e63]">0485</span>
+                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0485'] || '-'}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[9px] text-[#8e8e63]">0490</span>
+                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0490'] || '-'}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[9px] text-[#8e8e63]">0491</span>
+                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0491'] || '-'}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[9px] text-[#8e8e63]">0492</span>
+                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0492'] || '-'}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[9px] text-[#8e8e63]">0493</span>
+                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0493'] || '-'}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[9px] text-[#8e8e63]">0494</span>
+                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0494'] || '-'}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[9px] text-[#8e8e63]">0495</span>
+                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0495'] || '-'}</span>
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[9px] text-[#8e8e63]">0499</span>
+                            <span className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0499'] || '-'}</span>
+                          </div>
                         </div>
                       </div>
                     </div>
