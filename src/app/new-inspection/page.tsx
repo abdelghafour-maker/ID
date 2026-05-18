@@ -43,15 +43,31 @@ function InspectionForm() {
   const [uploadedFile, setUploadedFile] = useState<{ name: string, content: string } | null>(null)
   const [library, setLibrary] = useState<any>({ PL: {}, VL1: {}, VL2: {} })
 
-  // استخراج البيانات التقنية من الملف للعرض بشكل ديناميكي
+  // استخراج البيانات التقنية من الملف للعرض بشكل ديناميكي من قسم [MESURES] حصراً
   const parsedData = useMemo(() => {
     if (!uploadedFile) return null;
     const content = uploadedFile.content;
     const data: Record<string, string> = {};
     const lines = content.split('\n');
+    let isInMesures = false;
+
     lines.forEach(line => {
       const cleanLine = line.trim();
-      if (cleanLine.includes('=')) {
+      
+      // التحقق من بداية قسم المقاييس
+      if (cleanLine.toUpperCase() === '[MESURES]') {
+        isInMesures = true;
+        return;
+      }
+      
+      // التوقف عند الوصول لأي قسم آخر (مثل [CRC])
+      if (cleanLine.startsWith('[') && cleanLine.endsWith(']') && cleanLine.toUpperCase() !== '[MESURES]') {
+        isInMesures = false;
+        return;
+      }
+
+      // القراءة فقط إذا كنا داخل قسم [MESURES]
+      if (isInMesures && cleanLine.includes('=')) {
         const parts = cleanLine.split('=');
         if (parts.length >= 2) {
           data[parts[0].trim()] = parts[1].trim();
@@ -157,8 +173,6 @@ function InspectionForm() {
 
     if (uploadedFile) {
       let content = uploadedFile.content
-      // استبدال رقم المتيريال والـ CRC في الملف المرفوع
-      // البحث عن السطور التي تبدأ بـ 0320= واستبدال القيمة
       const lines = content.split('\n');
       const updatedLines = lines.map(line => {
         if (line.trim().startsWith('0320=')) {
@@ -169,7 +183,6 @@ function InspectionForm() {
       });
       content = updatedLines.join('\n');
       
-      // تحديث الوقت بناءً على الصنف
       if (category === 'R') content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
       else if (category === 'S') content = content.replace(/(0416=)(.*)/g, `$1${techTimestamp}`)
       else if (category === 'F') {
@@ -181,7 +194,6 @@ function InspectionForm() {
       finalContent = content
       fileName = uploadedFile.name
     } else {
-      // توليد ملف جديد من الصفر إذا لم يتم رفع ملف
       const mockData: any = {
         protocol: formData.protocol,
         vehicle: {
@@ -335,7 +347,7 @@ function InspectionForm() {
                   </CardTitle>
                   {uploadedFile && (
                     <Badge variant="outline" className="bg-[#6d6d45] text-white border-none text-[10px]">
-                      DATA FROM: {uploadedFile.name}
+                      [MESURES] FROM: {uploadedFile.name}
                     </Badge>
                   )}
                 </CardHeader>
