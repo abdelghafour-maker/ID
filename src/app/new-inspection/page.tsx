@@ -241,6 +241,7 @@ function InspectionForm() {
         }
 
         if (category === 'R' && k === '0403') {
+          // Keep original per request
           return line;
         }
 
@@ -281,8 +282,8 @@ function InspectionForm() {
         <main className="p-6 w-full max-w-none">
           <div className="flex flex-col lg:flex-row gap-6 items-start w-full">
             
-            {/* Left Sidebar Config - LG:3 width */}
-            <div className="w-full lg:w-[350px] shrink-0 space-y-6 lg:sticky lg:top-20">
+            {/* Left Sidebar Config */}
+            <div className="w-full lg:w-[380px] shrink-0 space-y-6 lg:sticky lg:top-20">
               <Card className="border-none shadow-xl overflow-hidden rounded-2xl bg-white">
                 <CardHeader className="bg-slate-900 text-white p-5">
                   <div className="text-sm font-black flex items-center gap-2 uppercase">
@@ -334,7 +335,7 @@ function InspectionForm() {
                       <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 flex items-center justify-between">
                         <div className="flex items-center gap-2 overflow-hidden">
                           <FileText className="h-4 w-4 text-primary shrink-0" />
-                          <span className="font-bold text-slate-700 text-[10px] truncate">{uploadedFile.name}</span>
+                          <span className="font-bold text-slate-700 text-[10px] truncate" dir="ltr">{uploadedFile.name}</span>
                         </div>
                         <Button variant="ghost" size="icon" onClick={() => setUploadedFile(null)} className="h-6 w-6 text-slate-400 hover:text-destructive">
                           <X className="h-3 w-3" />
@@ -360,11 +361,11 @@ function InspectionForm() {
                     <div className="grid grid-cols-1 gap-3">
                       <div className="space-y-1">
                         <Label htmlFor="material" className="text-[9px] font-bold text-slate-400 uppercase">Material (0320)</Label>
-                        <Input id="material" value={formData.materialNumber} onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} className="h-9 font-mono text-center text-xs" />
+                        <Input id="material" dir="ltr" value={formData.materialNumber} onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} className="h-9 font-mono text-center text-xs" />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="crc" className="text-[9px] font-bold text-slate-400 uppercase">CRC Number (0320)</Label>
-                        <Input id="crc" value={formData.crcNumber} onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} className="h-9 font-mono text-center text-xs" />
+                        <Input id="crc" dir="ltr" value={formData.crcNumber} onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} className="h-9 font-mono text-center text-xs" />
                       </div>
                     </div>
                   </div>
@@ -378,7 +379,7 @@ function InspectionForm() {
               </Card>
             </div>
 
-            {/* Right Main Content - LG:9 width */}
+            {/* Right Main Content */}
             <div className="flex-1 w-full space-y-6 min-w-0">
               
               {/* Timing Dashboard Card */}
@@ -404,6 +405,7 @@ function InspectionForm() {
                       <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest block">Full Technical Timestamp (MESURES)</Label>
                       <div className="relative">
                         <Input 
+                          dir="ltr"
                           value={formData.useCurrentTime ? liveTimestamp : formData.customTimestamp} 
                           onChange={(e) => setFormData({...formData, customTimestamp: e.target.value, useCurrentTime: false})}
                           className="h-16 font-mono text-3xl text-center tracking-[0.2em] bg-white/5 border-white/10 text-white focus:border-accent"
@@ -415,7 +417,7 @@ function InspectionForm() {
                     </div>
                     <div className="space-y-2">
                       <Label className="text-[10px] font-black text-white/40 uppercase tracking-widest block">CRC Rule Encoding (CRC SECTION)</Label>
-                      <div className="h-16 flex items-center justify-center bg-accent/10 rounded-xl font-mono text-4xl text-accent tracking-[0.4em] border border-accent/20 shadow-inner">
+                      <div className="h-16 flex items-center justify-center bg-accent/10 rounded-xl font-mono text-4xl text-accent tracking-[0.4em] border border-accent/20 shadow-inner" dir="ltr">
                         {activeCRCCode}
                       </div>
                     </div>
@@ -471,6 +473,7 @@ function InspectionForm() {
                                   <div>
                                     <Label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Live Value</Label>
                                     <Input 
+                                      dir="ltr"
                                       value={editedData[`MESURES_${line}`] ?? parsedData[`MESURES_${line}`] ?? ''} 
                                       onChange={(e) => handleEditValue(`MESURES_${line}`, e.target.value)}
                                       className="h-14 font-black text-3xl text-center bg-white border-primary shadow-sm focus:ring-primary/20"
@@ -479,6 +482,7 @@ function InspectionForm() {
                                   <div>
                                     <Label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Live CRC</Label>
                                     <Input 
+                                      dir="ltr"
                                       value={editedData[`CRC_${line}`] ?? parsedData[`CRC_${line}`] ?? ''} 
                                       onChange={(e) => handleEditValue(`CRC_${line}`, e.target.value)}
                                       className="h-14 text-lg text-center bg-slate-100 border-dashed font-mono"
@@ -491,13 +495,13 @@ function InspectionForm() {
                               <div className="flex gap-4 justify-end opacity-40 grayscale hover:grayscale-0 transition-all pt-8 md:pt-10">
                                  <div className="w-32 text-center">
                                     <Label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Orig. CRC</Label>
-                                    <div className="h-14 flex items-center justify-center bg-slate-50 border border-slate-100 rounded-lg font-mono text-sm text-slate-500">
+                                    <div className="h-14 flex items-center justify-center bg-slate-50 border border-slate-100 rounded-lg font-mono text-sm text-slate-500" dir="ltr">
                                       {parsedData[`CRC_${line}`] || '-'}
                                     </div>
                                  </div>
                                  <div className="w-40 text-center">
                                     <Label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Orig. Value</Label>
-                                    <div className="h-14 flex items-center justify-center bg-slate-50 border border-slate-100 rounded-lg font-black text-2xl text-slate-400">
+                                    <div className="h-14 flex items-center justify-center bg-slate-50 border border-slate-100 rounded-lg font-black text-2xl text-slate-400" dir="ltr">
                                       {parsedData[`MESURES_${line}`] || '-'}
                                     </div>
                                  </div>
@@ -517,13 +521,13 @@ function InspectionForm() {
                              <div key={key} className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center p-4 rounded-xl border border-slate-50 bg-slate-50/20">
                                 <div className="flex items-center gap-6">
                                   <Badge variant="outline" className="font-mono text-xs w-20 h-10 flex items-center justify-center bg-white">[{key}]</Badge>
-                                  <div className="flex-1 bg-white border border-primary/20 rounded-xl p-4 font-mono text-md text-primary font-black shadow-sm flex justify-between items-center">
+                                  <div className="flex-1 bg-white border border-primary/20 rounded-xl p-4 font-mono text-md text-primary font-black shadow-sm flex justify-between items-center" dir="ltr">
                                     <span>{key === '0320' ? `${formData.materialNumber}.${formData.category}` : (editedData[`MESURES_${key}`] ?? parsedData[`MESURES_${key}`] ?? '-')}</span>
-                                    <span className="text-[10px] text-slate-300 font-bold uppercase tracking-widest">LIVE</span>
+                                    <span className="text-[10px] text-slate-300 font-bold uppercase tracking-widest ml-4">LIVE</span>
                                   </div>
                                 </div>
                                 <div className="flex items-center justify-end gap-6 opacity-30">
-                                  <div className="bg-slate-100/50 border border-slate-100 rounded-xl p-4 font-mono text-sm text-slate-500 min-w-[240px] text-right">
+                                  <div className="bg-slate-100/50 border border-slate-100 rounded-xl p-4 font-mono text-sm text-slate-500 min-w-[240px] text-right" dir="ltr">
                                     {parsedData[`MESURES_${key}`] || '-'}
                                   </div>
                                   <ArrowRightLeft className="h-5 w-5 text-slate-300 shrink-0" />
