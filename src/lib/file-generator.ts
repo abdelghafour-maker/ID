@@ -4,7 +4,7 @@ import {ValidateInspectionDataInput} from '@/ai/flows/inspection-data-validator'
 /**
  * Formats a date to DDMMYYYYHHMMSS
  */
-function formatTechnicalTimestamp(date: Date): string {
+export function formatTechnicalTimestamp(date: Date): string {
   const pad = (n: number) => n.toString().padStart(2, '0');
   return `${pad(date.getDate())}${pad(date.getMonth() + 1)}${date.getFullYear()}${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
 }

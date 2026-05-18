@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useEffect, Suspense } from "react"
+import { useState, useEffect, Suspense, useRef } from "react"
 import { useSearchParams } from "next/navigation"
 import { AppSidebar } from "@/components/AppSidebar"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
@@ -17,15 +17,19 @@ import {
   Binary,
   FileDown,
   Layers,
-  Car
+  Car,
+  Upload,
+  FileText,
+  X
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
-import { generateInspectionFile, downloadFile } from "@/lib/file-generator"
+import { generateInspectionFile, downloadFile, formatTechnicalTimestamp } from "@/lib/file-generator"
 
 function InspectionForm() {
   const { toast } = useToast()
   const searchParams = useSearchParams()
   const protocol = searchParams.get("protocol") || "VL1"
+  const fileInputRef = useRef<HTMLInputElement>(null)
   
   const [formData, setFormData] = useState({
     protocol: protocol,
@@ -33,6 +37,8 @@ function InspectionForm() {
     crcNumber: "",
     category: "",
   })
+
+  const [uploadedFile, setUploadedFile] = useState<{ name: string, content: string } | null>(null)
 
   useEffect(() => {
     if (protocol) {
@@ -42,35 +48,74 @@ function InspectionForm() {
 
   const isFormValid = formData.category !== "" && (protocol !== "PL" || (formData.materialNumber !== "" && formData.crcNumber !== ""))
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      const reader = new FileReader()
+      reader.onload = (event) => {
+        const content = event.target?.result as string
+        setUploadedFile({ name: file.name, content })
+        toast({
+          title: "تم رفع الملف",
+          description: `تمت قراءة ملف ${file.name} بنجاح.`,
+        })
+      }
+      reader.readAsText(file)
+    }
+  }
+
+  const handleRemoveFile = () => {
+    setUploadedFile(null)
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
   const handleDownloadReports = () => {
-    const mockData: any = {
-      protocol: formData.protocol,
-      vehicle: {
-        make: "Technical",
-        model: "Forge",
-        vin: "FORGE-REF-" + formData.category,
-        year: 2024,
-        odometer: 0,
-        vehicleType: "car",
-        materialNumber: formData.materialNumber,
-        crcNumber: formData.crcNumber,
-      },
-      inspectionDate: new Date().toISOString(),
-      inspectorName: "Technical Forge",
-      inspectionItems: [],
-      overallCondition: `Category: ${formData.category}`,
+    const techTimestamp = formatTechnicalTimestamp(new Date())
+    let finalContent = ""
+    let fileName = ""
+
+    if (uploadedFile) {
+      // Logic to replace values in the uploaded file content
+      let content = uploadedFile.content
+      
+      // Regular expressions to find the 0320 keys in MESURES and CRC sections
+      // This logic assumes the structure exists in the file
+      content = content.replace(/(0320=)(.*)(\.R)/g, `$1${formData.materialNumber}.R`)
+      content = content.replace(/(\[CRC\][\s\S]*?0320=)(.*)/g, `$1${formData.crcNumber}`)
+      content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
+
+      finalContent = content
+      fileName = uploadedFile.name
+    } else {
+      // Default generation if no file is uploaded
+      const mockData: any = {
+        protocol: formData.protocol,
+        vehicle: {
+          make: "Technical",
+          model: "Forge",
+          vin: "FORGE-REF-" + formData.category,
+          year: 2024,
+          odometer: 0,
+          vehicleType: "car",
+          materialNumber: formData.materialNumber,
+          crcNumber: formData.crcNumber,
+        },
+        inspectionDate: new Date().toISOString(),
+        inspectorName: "Technical Forge",
+        inspectionItems: [],
+        overallCondition: `Category: ${formData.category}`,
+      }
+      
+      const { fileName: genName, content: genContent } = generateInspectionFile('r', mockData)
+      finalContent = genContent
+      fileName = genName
     }
 
-    // Generate and download the technical files
-    const formats: ('p' | 'o' | 'f' | 's' | 'r')[] = ['p', 'o', 'f', 's', 'r']
-    formats.forEach(f => {
-      const { fileName, content } = generateInspectionFile(f, mockData)
-      downloadFile(fileName, content)
-    })
+    downloadFile(fileName, finalContent)
     
     toast({
-      title: "تم استخراج ملفات التقرير",
-      description: `تم إنشاء وتحميل ملفات الفحص بنجاح بالتنسيق التقني المطلوب.`,
+      title: "تم استخراج ملف التقرير",
+      description: `تم تعديل وتحميل الملف بنجاح.`,
     })
   }
 
@@ -94,11 +139,54 @@ function InspectionForm() {
             <FileDown className="h-6 w-6 text-accent" />
             بيانات التقرير المطلوب
           </CardTitle>
-          <CardDescription className="text-slate-400">يرجى ملء الحقول الإجبارية لاستخراج الملفات.</CardDescription>
+          <CardDescription className="text-slate-400">قم برفع الملف أو إدخال البيانات مباشرة.</CardDescription>
         </CardHeader>
         
         <CardContent className="p-8 space-y-8">
-          {/* Category Selection - Mandatory */}
+          {/* File Upload Section */}
+          <div className="space-y-4">
+            <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
+              <Upload className="h-5 w-5 text-primary" /> رفع ملف مرجعي (اختياري)
+            </Label>
+            {!uploadedFile ? (
+              <div 
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-primary hover:bg-primary/5 transition-all group"
+              >
+                <div className="bg-slate-100 p-4 rounded-full group-hover:bg-primary/10 transition-colors">
+                  <Upload className="h-8 w-8 text-slate-400 group-hover:text-primary" />
+                </div>
+                <div className="text-center">
+                  <p className="font-bold text-slate-600">اضغط لرفع الملف</p>
+                  <p className="text-xs text-slate-400">يدعم ملفات النص والـ .r</p>
+                </div>
+                <input 
+                  type="file" 
+                  ref={fileInputRef} 
+                  onChange={handleFileChange} 
+                  className="hidden" 
+                  accept=".r,.txt"
+                />
+              </div>
+            ) : (
+              <div className="bg-slate-50 border-2 border-primary/20 rounded-2xl p-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="bg-primary/10 p-2 rounded-lg">
+                    <FileText className="h-6 w-6 text-primary" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-700 text-sm truncate max-w-[200px]">{uploadedFile.name}</p>
+                    <p className="text-[10px] text-slate-400 uppercase font-bold">تم التحميل بنجاح</p>
+                  </div>
+                </div>
+                <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="text-slate-400 hover:text-destructive">
+                  <X className="h-5 w-5" />
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Category Selection */}
           <div className="space-y-4">
             <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
               <Layers className="h-5 w-5 text-primary" /> اختيار التصنيف (إجباري)
@@ -168,13 +256,13 @@ function InspectionForm() {
               : "bg-slate-200 text-slate-400 cursor-not-allowed"
             }`}
           >
-            <Download className="mr-3 h-6 w-6" /> تحميل التقرير الفني
+            <Download className="mr-3 h-6 w-6" /> {uploadedFile ? "تعديل وتحميل الملف" : "تحميل التقرير الفني"}
           </Button>
         </CardFooter>
       </Card>
       
       <p className="mt-8 text-sm text-slate-400 text-center font-medium max-w-sm">
-        عند الضغط على التحميل، سيتم إصدار ملف .r يحتوي على بيانات المتيريال والـ CRC بالتنسيق التقني المعتمد.
+        عند اختيار ملف، سيتم استبدال القيم التقنية داخله بالقيم المدخلة أعلاه مع الحفاظ على التنسيق.
       </p>
     </main>
   )
