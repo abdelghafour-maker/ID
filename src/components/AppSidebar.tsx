@@ -24,7 +24,7 @@ export function AppSidebar() {
   const pathname = usePathname()
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-sidebar-border shadow-lg">
+    <Sidebar side="right" collapsible="icon" className="border-l border-sidebar-border shadow-lg">
       <SidebarHeader className="p-4 flex flex-row items-center gap-2">
         <div className="bg-accent rounded-lg p-2 flex items-center justify-center">
           <Car className="h-6 w-6 text-sidebar-primary-foreground" />
