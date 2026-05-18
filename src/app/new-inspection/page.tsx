@@ -93,6 +93,9 @@ function InspectionForm() {
         content = content.replace(/(0427=)(.*)/g, `$1${techTimestamp}`)
         content = content.replace(/(0450=)(.*)/g, `$1${techTimestamp}`)
         content = content.replace(/(0468=)(.*)/g, `$1${techTimestamp}`)
+      } else if (category === 'O') {
+        // Category O has timestamp in 0543
+        content = content.replace(/(0543=)(.*)/g, `$1${techTimestamp}`)
       }
 
       finalContent = content
@@ -133,154 +136,6 @@ function InspectionForm() {
   const categories = ['R', 'S', 'F', 'P', 'G', 'O']
 
   return (
-    <main className="p-6 max-w-2xl mx-auto w-full flex flex-col items-center justify-center min-h-[calc(100vh-100px)]">
-      <div className="mb-8 text-center w-full">
-        <div className="bg-primary p-4 rounded-2xl inline-block mb-4 shadow-xl">
-          <Car className="h-10 w-10 text-white" />
-        </div>
-        <h1 className="text-3xl font-black text-slate-900 mb-2">إصدار تقرير فني</h1>
-        <div className="bg-primary/10 text-primary px-6 py-2 rounded-full font-black inline-block text-sm">
-          بروتوكول الفحص: {protocol}
-        </div>
-      </div>
-
-      <Card className="border-none shadow-2xl w-full overflow-hidden rounded-3xl">
-        <CardHeader className="bg-slate-900 text-white p-8">
-          <CardTitle className="text-xl font-bold flex items-center gap-2">
-            <FileDown className="h-6 w-6 text-accent" />
-            بيانات التقرير المطلوب
-          </CardTitle>
-          <CardDescription className="text-slate-400">قم برفع الملف أو إدخال البيانات مباشرة.</CardDescription>
-        </CardHeader>
-        
-        <CardContent className="p-8 space-y-8">
-          {/* File Upload Section */}
-          <div className="space-y-4">
-            <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
-              <Upload className="h-5 w-5 text-primary" /> رفع ملف مرجعي (اختياري)
-            </Label>
-            {!uploadedFile ? (
-              <div 
-                onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-primary hover:bg-primary/5 transition-all group"
-              >
-                <div className="bg-slate-100 p-4 rounded-full group-hover:bg-primary/10 transition-colors">
-                  <Upload className="h-8 w-8 text-slate-400 group-hover:text-primary" />
-                </div>
-                <div className="text-center">
-                  <p className="font-bold text-slate-600">اضغط لرفع الملف</p>
-                  <p className="text-xs text-slate-400">يدعم ملفات النص والـ .r أو .s أو .f</p>
-                </div>
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  onChange={handleFileChange} 
-                  className="hidden" 
-                  accept=".r,.s,.f,.txt"
-                />
-              </div>
-            ) : (
-              <div className="bg-slate-50 border-2 border-primary/20 rounded-2xl p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 p-2 rounded-lg">
-                    <FileText className="h-6 w-6 text-primary" />
-                  </div>
-                  <div>
-                    <p className="font-bold text-slate-700 text-sm truncate max-w-[200px]">{uploadedFile.name}</p>
-                    <p className="text-[10px] text-slate-400 uppercase font-bold">تم التحميل بنجاح</p>
-                  </div>
-                </div>
-                <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="text-slate-400 hover:text-destructive">
-                  <X className="h-5 w-5" />
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {/* Category Selection */}
-          <div className="space-y-4">
-            <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
-              <Layers className="h-5 w-5 text-primary" /> اختيار التصنيف (إجباري)
-            </Label>
-            <RadioGroup 
-              value={formData.category} 
-              onValueChange={(val) => setFormData({...formData, category: val})}
-              className="grid grid-cols-3 sm:grid-cols-6 gap-3"
-            >
-              {categories.map((cat) => (
-                <div key={cat} className="relative">
-                  <RadioGroupItem value={cat} id={`cat-${cat}`} className="sr-only" />
-                  <Label 
-                    htmlFor={`cat-${cat}`} 
-                    className={`flex items-center justify-center h-14 w-full text-xl font-black rounded-xl border-2 transition-all cursor-pointer ${
-                      formData.category === cat 
-                      ? 'border-primary bg-primary text-white shadow-lg' 
-                      : 'border-slate-200 text-slate-400 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    {cat}
-                  </Label>
-                </div>
-              ))}
-            </RadioGroup>
-          </div>
-
-          {protocol === "PL" && (
-            <div className="grid grid-cols-1 gap-6 pt-6 border-t border-slate-100">
-              <div className="space-y-3">
-                <Label htmlFor="material" className="flex items-center gap-2 text-lg font-bold text-slate-700">
-                  <Hash className="h-5 w-5 text-primary" /> رقم المتيريال (Material No.)
-                </Label>
-                <Input 
-                  id="material" 
-                  placeholder="أدخل الرقم هنا" 
-                  value={formData.materialNumber} 
-                  onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
-                  className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
-                />
-              </div>
-              
-              <div className="space-y-3">
-                <Label htmlFor="crc" className="flex items-center gap-2 text-lg font-bold text-slate-700">
-                  <Binary className="h-5 w-5 text-primary" /> رقم CRC
-                </Label>
-                <Input 
-                  id="crc" 
-                  placeholder="أدخل رقم الـ CRC" 
-                  value={formData.crcNumber} 
-                  onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} 
-                  className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
-                />
-              </div>
-            </div>
-          )}
-        </CardContent>
-
-        <CardFooter className="p-8 bg-slate-50 border-t border-slate-100 flex justify-center">
-          <Button 
-            onClick={handleDownloadReports} 
-            size="lg"
-            disabled={!isFormValid}
-            className={`w-full h-16 text-xl font-black shadow-lg rounded-2xl transition-all ${
-              isFormValid 
-              ? "bg-accent text-accent-foreground hover:bg-accent/90 hover:scale-[1.01]" 
-              : "bg-slate-200 text-slate-400 cursor-not-allowed"
-            }`}
-          >
-            <Download className="mr-3 h-6 w-6" /> {uploadedFile ? "تعديل وتحميل الملف" : "تحميل التقرير الفني"}
-          </Button>
-        </CardFooter>
-      </Card>
-      
-      <p className="mt-8 text-sm text-slate-400 text-center font-medium max-w-sm">
-        عند اختيار ملف، سيتم استبدال القيم التقنية داخله بالقيم المدخلة أعلاه مع الحفاظ على التنسيق.
-      </p>
-    </main>
-  )
-}
-
-export default function NewInspectionPage() {
-  return (
     <div className="flex min-h-screen bg-slate-50">
       <AppSidebar />
       <SidebarInset className="flex-1 overflow-auto">
@@ -291,10 +146,158 @@ export default function NewInspectionPage() {
           </div>
         </header>
 
-        <Suspense fallback={<div className="p-6 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>}>
-          <InspectionForm />
-        </Suspense>
+        <main className="p-6 max-w-2xl mx-auto w-full flex flex-col items-center justify-center min-h-[calc(100vh-100px)]">
+          <div className="mb-8 text-center w-full">
+            <div className="bg-primary p-4 rounded-2xl inline-block mb-4 shadow-xl">
+              <Car className="h-10 w-10 text-white" />
+            </div>
+            <h1 className="text-3xl font-black text-slate-900 mb-2">إصدار تقرير فني</h1>
+            <div className="bg-primary/10 text-primary px-6 py-2 rounded-full font-black inline-block text-sm">
+              بروتوكول الفحص: {protocol}
+            </div>
+          </div>
+
+          <Card className="border-none shadow-2xl w-full overflow-hidden rounded-3xl">
+            <CardHeader className="bg-slate-900 text-white p-8">
+              <CardTitle className="text-xl font-bold flex items-center gap-2">
+                <FileDown className="h-6 w-6 text-accent" />
+                بيانات التقرير المطلوب
+              </CardTitle>
+              <CardDescription className="text-slate-400">قم برفع الملف أو إدخال البيانات مباشرة.</CardDescription>
+            </CardHeader>
+            
+            <CardContent className="p-8 space-y-8">
+              {/* File Upload Section */}
+              <div className="space-y-4">
+                <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
+                  <Upload className="h-5 w-5 text-primary" /> رفع ملف مرجعي (اختياري)
+                </Label>
+                {!uploadedFile ? (
+                  <div 
+                    onClick={() => fileInputRef.current?.click()}
+                    className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center gap-3 cursor-pointer hover:border-primary hover:bg-primary/5 transition-all group"
+                  >
+                    <div className="bg-slate-100 p-4 rounded-full group-hover:bg-primary/10 transition-colors">
+                      <Upload className="h-8 w-8 text-slate-400 group-hover:text-primary" />
+                    </div>
+                    <div className="text-center">
+                      <p className="font-bold text-slate-600">اضغط لرفع الملف</p>
+                      <p className="text-xs text-slate-400">يدعم ملفات النص والـ .r أو .s أو .f أو .o</p>
+                    </div>
+                    <input 
+                      type="file" 
+                      ref={fileInputRef} 
+                      onChange={handleFileChange} 
+                      className="hidden" 
+                      accept=".r,.s,.f,.o,.txt"
+                    />
+                  </div>
+                ) : (
+                  <div className="bg-slate-50 border-2 border-primary/20 rounded-2xl p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="bg-primary/10 p-2 rounded-lg">
+                        <FileText className="h-6 w-6 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-bold text-slate-700 text-sm truncate max-w-[200px]">{uploadedFile.name}</p>
+                        <p className="text-[10px] text-slate-400 uppercase font-bold">تم التحميل بنجاح</p>
+                      </div>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={handleRemoveFile} className="text-slate-400 hover:text-destructive">
+                      <X className="h-5 w-5" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Category Selection */}
+              <div className="space-y-4">
+                <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
+                  <Layers className="h-5 w-5 text-primary" /> اختيار التصنيف (إجباري)
+                </Label>
+                <RadioGroup 
+                  value={formData.category} 
+                  onValueChange={(val) => setFormData({...formData, category: val})}
+                  className="grid grid-cols-3 sm:grid-cols-6 gap-3"
+                >
+                  {categories.map((cat) => (
+                    <div key={cat} className="relative">
+                      <RadioGroupItem value={cat} id={`cat-${cat}`} className="sr-only" />
+                      <Label 
+                        htmlFor={`cat-${cat}`} 
+                        className={`flex items-center justify-center h-14 w-full text-xl font-black rounded-xl border-2 transition-all cursor-pointer ${
+                          formData.category === cat 
+                          ? 'border-primary bg-primary text-white shadow-lg' 
+                          : 'border-slate-200 text-slate-400 hover:border-slate-300 hover:bg-slate-50'
+                        }`}
+                      >
+                        {cat}
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+              </div>
+
+              {protocol === "PL" && (
+                <div className="grid grid-cols-1 gap-6 pt-6 border-t border-slate-100">
+                  <div className="space-y-3">
+                    <Label htmlFor="material" className="flex items-center gap-2 text-lg font-bold text-slate-700">
+                      <Hash className="h-5 w-5 text-primary" /> رقم المتيريال (Material No.)
+                    </Label>
+                    <Input 
+                      id="material" 
+                      placeholder="أدخل الرقم هنا" 
+                      value={formData.materialNumber} 
+                      onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
+                      className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
+                    />
+                  </div>
+                  
+                  <div className="space-y-3">
+                    <Label htmlFor="crc" className="flex items-center gap-2 text-lg font-bold text-slate-700">
+                      <Binary className="h-5 w-5 text-primary" /> رقم CRC
+                    </Label>
+                    <Input 
+                      id="crc" 
+                      placeholder="أدخل رقم الـ CRC" 
+                      value={formData.crcNumber} 
+                      onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} 
+                      className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
+                    />
+                  </div>
+                </div>
+              )}
+            </CardContent>
+
+            <CardFooter className="p-8 bg-slate-50 border-t border-slate-100 flex justify-center">
+              <Button 
+                onClick={handleDownloadReports} 
+                size="lg"
+                disabled={!isFormValid}
+                className={`w-full h-16 text-xl font-black shadow-lg rounded-2xl transition-all ${
+                  isFormValid 
+                  ? "bg-accent text-accent-foreground hover:bg-accent/90 hover:scale-[1.01]" 
+                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
+                }`}
+              >
+                <Download className="mr-3 h-6 w-6" /> {uploadedFile ? "تعديل وتحميل الملف" : "تحميل التقرير الفني"}
+              </Button>
+            </CardFooter>
+          </Card>
+          
+          <p className="mt-8 text-sm text-slate-400 text-center font-medium max-w-sm">
+            عند اختيار ملف، سيتم استبدال القيم التقنية داخله بالقيم المدخلة أعلاه مع الحفاظ على التنسيق.
+          </p>
+        </main>
       </SidebarInset>
     </div>
+  )
+}
+
+export default function NewInspectionPage() {
+  return (
+    <Suspense fallback={<div className="p-6 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>}>
+      <InspectionForm />
+    </Suspense>
   )
 }

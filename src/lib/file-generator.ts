@@ -50,7 +50,7 @@ export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r' | 'g' |
 0413=319
 0414=322
 0415=291
-0416=${new Date().getFullYear()}
+0416=2026
 0320=${data.vehicle.crcNumber || ''}`;
       break;
     case 'f': // Technical Report F
@@ -104,13 +104,44 @@ export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r' | 'g' |
 0468=2058
 0320=${data.vehicle.crcNumber || ''}`;
       break;
+    case 'o': // Technical Report O (Opacity)
+      ext = '.o';
+      content = `[MESURES]
+0530=0
+0531=000
+0532=0000
+0533=0.39
+0534=0.49
+0535=0.63
+0536=0.70
+0537=0.51
+0538=0.54
+0539=3.00
+0540=1
+0541=0
+0542=1
+0543=${techTimestamp}
+0320=${data.vehicle.materialNumber || ''}.O
+[CRC]
+0530=48
+0531=288
+0532=480
+0533=521
+0534=524
+0535=506
+0536=497
+0537=495
+0538=507
+0539=479
+0540=49
+0541=48
+0542=49
+0543=2010
+0320=${data.vehicle.crcNumber || ''}`;
+      break;
     case 'p':
       ext = '.p';
       content = `[PRELIMINARY_DATA]\nPROTOCOL=${data.protocol}\n${categoryInfo}VIN=${data.vehicle.vin}\nMAKE=${data.vehicle.make}\nMODEL=${data.vehicle.model}\nYEAR=${data.vehicle.year}\n${plInfo}DATE=${data.inspectionDate}\nOWNER=${data.inspectorName}`;
-      break;
-    case 'o':
-      ext = '.o';
-      content = `[OBSERVATIONS]\n${categoryInfo}${data.inspectionItems.length > 0 ? data.inspectionItems.map(item => `${item.component}=${item.status}|${item.notes || ''}`).join('\n') : 'NO_ITEMS'}\nOVERALL_CONDITION=${data.overallCondition}`;
       break;
     default:
       ext = `.${type.toLowerCase()}`;
