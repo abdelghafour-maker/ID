@@ -1,3 +1,4 @@
+
 "use client"
 
 import { 
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/sidebar"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { InstallButton } from "@/components/InstallButton"
 
 export function AppSidebar() {
   const pathname = usePathname()
@@ -48,6 +50,10 @@ export function AppSidebar() {
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
+              
+              {/* زر تثبيت التطبيق */}
+              <InstallButton />
+              
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
