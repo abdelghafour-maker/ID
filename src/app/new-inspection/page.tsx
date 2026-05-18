@@ -5,7 +5,7 @@ import { useState, useEffect, Suspense, useRef, useMemo } from "react"
 import { useSearchParams } from "next/navigation"
 import { AppSidebar } from "@/components/AppSidebar"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -38,6 +38,7 @@ function InspectionForm() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   
   const [mounted, setMounted] = useState(false)
+  const [liveTimestamp, setLiveTimestamp] = useState("")
   const [formData, setFormData] = useState({
     protocol: protocol,
     materialNumber: "",
@@ -54,11 +55,23 @@ function InspectionForm() {
     setMounted(true)
   }, [])
 
+  // Live clock and automatic timestamp sync
   useEffect(() => {
-    if (mounted && formData.useCurrentTime) {
-      setFormData(prev => ({ ...prev, customTimestamp: formatTechnicalTimestamp(new Date()) }))
+    if (!mounted) return;
+    
+    if (formData.useCurrentTime) {
+      const updateTime = () => {
+        const now = new Date();
+        const formatted = formatTechnicalTimestamp(now);
+        setLiveTimestamp(formatted);
+        setFormData(prev => ({ ...prev, customTimestamp: formatted }));
+      };
+      
+      updateTime();
+      const interval = setInterval(updateTime, 1000);
+      return () => clearInterval(interval);
     }
-  }, [mounted, formData.useCurrentTime])
+  }, [mounted, formData.useCurrentTime]);
 
   const parsedData = useMemo(() => {
     if (!uploadedFile) return null;
@@ -87,6 +100,9 @@ function InspectionForm() {
     });
     return data;
   }, [uploadedFile]);
+
+  const activeTimestamp = formData.useCurrentTime ? liveTimestamp : formData.customTimestamp;
+  const activeCRCCode = formatCRCTimestamp(activeTimestamp);
 
   const handleResetForm = () => {
     setFormData({
@@ -137,8 +153,8 @@ function InspectionForm() {
   }
 
   const handleDownloadReports = () => {
-    const techTimestamp = formData.useCurrentTime ? formatTechnicalTimestamp(new Date()) : formData.customTimestamp
-    const crcTimestamp = formatCRCTimestamp(techTimestamp)
+    const techTimestamp = activeTimestamp;
+    const crcTimestamp = activeCRCCode;
     const category = formData.category
 
     if (!uploadedFile) return;
@@ -166,7 +182,7 @@ function InspectionForm() {
           return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
 
-        // 2. Category P logic (Time update 0494)
+        // 2. Category P logic (0494 Time update)
         if (category === 'P') {
           if (k === '0494') {
             return currentSection === 'CRC' ? `0494=${crcTimestamp}` : `0494=${techTimestamp}`;
@@ -182,7 +198,15 @@ function InspectionForm() {
           return currentSection === 'CRC' ? `${k}=${crcTimestamp}` : `${k}=${techTimestamp}`;
         }
 
-        // 4. Category R logic (0403 is NOT auto-updated as per previous requests)
+        // 4. Category R logic (0403 is EXCLUDED from auto-update as requested)
+        if (category === 'R' && (k === '0403')) {
+          return line; // No change to 0403
+        }
+
+        // General edits from UI
+        if (editedData[editKey] !== undefined) {
+          return `${k}=${editedData[editKey]}`;
+        }
       }
       return line;
     });
@@ -190,7 +214,7 @@ function InspectionForm() {
     downloadFile(uploadedFile.name, updatedLines.join('\n'))
     toast({
       title: "تم التحميل بنجاح",
-      description: `تم تصدير ملف الصنف ${category} بنجاح.`,
+      description: `تم تصدير ملف الصنف ${category} بتوقيت ${techTimestamp}.`,
     })
   }
 
@@ -227,10 +251,10 @@ function InspectionForm() {
             <div className="lg:col-span-3 space-y-6">
               <Card className="border-none shadow-2xl overflow-hidden rounded-3xl bg-white">
                 <CardHeader className="bg-slate-900 text-white p-6">
-                  <CardTitle className="text-lg font-bold flex items-center gap-2">
+                  <div className="text-lg font-bold flex items-center gap-2">
                     <Layers className="h-6 w-6 text-accent" />
                     إعدادات الملف
-                  </CardTitle>
+                  </div>
                 </CardHeader>
                 
                 <CardContent className="p-6 space-y-6">
@@ -297,7 +321,7 @@ function InspectionForm() {
 
                 <CardFooter className="p-6 bg-slate-50 border-t border-slate-100">
                    <Button onClick={handleDownloadReports} disabled={!isFormValid || !uploadedFile} className="w-full h-12 text-lg font-black rounded-xl shadow-lg">
-                    <Download className="mr-2 h-5 w-5" /> تحميل الملف النهائي
+                    <Download className="mr-2 h-5 w-5" /> تعديل وتحميل الملف
                   </Button>
                 </CardFooter>
               </Card>
@@ -307,9 +331,9 @@ function InspectionForm() {
             <div className="lg:col-span-9 w-full">
               <Card className="border-none shadow-xl overflow-hidden rounded-3xl bg-[#fdfdf3] border border-[#e6e6c8] min-h-[700px] w-full">
                 <CardHeader className="bg-[#e9e9d1] border-b border-[#d1d1b5] p-4 flex flex-row items-center justify-between">
-                  <CardTitle className="text-sm font-black text-[#6d6d45] flex items-center gap-2 uppercase tracking-tighter">
+                  <div className="text-sm font-black text-[#6d6d45] flex items-center gap-2 uppercase tracking-tighter">
                     <Activity className="h-4 w-4" /> Technical Insights & Live Editor
-                  </CardTitle>
+                  </div>
                   <div className="flex items-center gap-4">
                     <Badge variant="outline" className="bg-white/50 border-[#d1d1b5] text-[#6d6d45] font-bold">
                       SIDE-BY-SIDE SYNC
@@ -326,7 +350,7 @@ function InspectionForm() {
                   ) : (
                     <div className="space-y-10 animate-in fade-in duration-500">
                       
-                      {/* Integrated Time Control - New Position */}
+                      {/* Integrated Time Control - Auto-Calculates CRC */}
                       <div className="bg-white/50 p-6 rounded-3xl border border-[#d1d1b5] shadow-sm space-y-4">
                          <div className="flex items-center justify-between border-b border-[#e6e6c8] pb-3">
                             <div className="flex items-center gap-3">
@@ -335,7 +359,7 @@ function InspectionForm() {
                               </div>
                               <div>
                                 <h3 className="text-md font-black text-slate-800 uppercase">Technical Session Timing</h3>
-                                <p className="text-[10px] text-slate-500 font-bold">التحكم في توقيت الجلسة الفنية وتحديث الأسطر (0494, 1106...)</p>
+                                <p className="text-[10px] text-slate-500 font-bold">التوقيت يتغير آلياً في الأسطر التقنية (0494, 1106, 1258...)</p>
                               </div>
                             </div>
                             <div className="flex items-center gap-3 bg-white p-2 rounded-2xl border border-[#e6e6c8]">
@@ -352,9 +376,8 @@ function InspectionForm() {
                                <Label className="text-[10px] font-bold text-slate-500 uppercase">Target Timestamp (Technical Layout)</Label>
                                <div className="relative">
                                   <Input 
-                                    value={formData.customTimestamp} 
-                                    onChange={(e) => setFormData({...formData, customTimestamp: e.target.value})}
-                                    disabled={formData.useCurrentTime}
+                                    value={formData.useCurrentTime ? liveTimestamp : formData.customTimestamp} 
+                                    onChange={(e) => setFormData({...formData, customTimestamp: e.target.value, useCurrentTime: false})}
                                     className="h-12 font-mono text-xl text-center tracking-widest bg-white border-primary/20"
                                   />
                                   {formData.useCurrentTime && (
@@ -363,9 +386,9 @@ function InspectionForm() {
                                </div>
                             </div>
                             <div className="space-y-2">
-                               <Label className="text-[10px] font-bold text-slate-500 uppercase">CRC Encoding Rule (20xx)</Label>
+                               <Label className="text-[10px] font-bold text-slate-500 uppercase">CRC Encoding Rule (Instant Calculation)</Label>
                                <div className="h-12 flex items-center justify-center bg-slate-900 rounded-xl font-mono text-2xl text-accent tracking-[0.5em] shadow-inner">
-                                  {formatCRCTimestamp(formData.useCurrentTime && mounted ? formatTechnicalTimestamp(new Date()) : formData.customTimestamp)}
+                                  {activeCRCCode}
                                </div>
                             </div>
                          </div>
@@ -411,7 +434,7 @@ function InspectionForm() {
                               <div className="flex gap-3 justify-end opacity-40 group-hover:opacity-100 transition-all">
                                 <div className="w-32 space-y-1">
                                   <Label className="text-[9px] text-slate-400 font-black uppercase text-center block">Original CRC</Label>
-                                  <div className="h-14 flex items-center justify-center bg-slate-100 rounded-xl border border-slate-200 font-mono text-sm font-bold">
+                                  <div className="h-14 flex items-center justify-center bg-slate-100 rounded-xl border border-slate-200 font-mono text-sm font-bold text-slate-500">
                                     {parsedData['CRC_0491'] || '-'}
                                   </div>
                                 </div>
@@ -452,7 +475,7 @@ function InspectionForm() {
                               <div className="flex gap-3 justify-end opacity-40 group-hover:opacity-100 transition-all">
                                 <div className="w-32 space-y-1">
                                   <Label className="text-[9px] text-slate-400 font-black uppercase text-center block">Original CRC</Label>
-                                  <div className="h-14 flex items-center justify-center bg-slate-100 rounded-xl border border-slate-200 font-mono text-sm font-bold">
+                                  <div className="h-14 flex items-center justify-center bg-slate-100 rounded-xl border border-slate-200 font-mono text-sm font-bold text-slate-500">
                                     {parsedData['CRC_0493'] || '-'}
                                   </div>
                                 </div>
@@ -468,9 +491,9 @@ function InspectionForm() {
                         </div>
                       )}
 
-                      {/* General Key Comparison */}
+                      {/* Identifiers & Mapping Section */}
                       <div className="space-y-4 pt-6 border-t border-[#e6e6c8]">
-                        <Label className="text-[10px] font-black text-[#6d6d45] uppercase tracking-tighter">Identifiers & Metadata Sync</Label>
+                        <Label className="text-[10px] font-black text-[#6d6d45] uppercase tracking-tighter">Identifiers & Global Sync</Label>
                         <div className="grid grid-cols-1 gap-4">
                           {['0401', '0320'].map((key) => (
                             <div key={key} className="grid grid-cols-2 gap-10 items-center group">
@@ -496,14 +519,14 @@ function InspectionForm() {
                         <div className="bg-primary/5 p-6 rounded-3xl border border-primary/10 space-y-4">
                           <div className="flex items-center gap-2 mb-2">
                              <div className="h-2 w-2 bg-primary rounded-full animate-pulse" />
-                             <p className="text-[11px] font-black text-primary uppercase">F Category Session Sync Map (6 Points)</p>
+                             <p className="text-[11px] font-black text-primary uppercase">F Category Session Sync Map (6 Line Update)</p>
                           </div>
                           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                             {['1106', '1206', '1135', '1235', '1258', '1007'].map(k => (
                               <div key={k} className="bg-white p-3 rounded-xl border border-primary/10 flex justify-between items-center shadow-sm">
                                 <span className="font-bold text-[10px] text-slate-400">Line {k}:</span>
                                 <div className="flex items-center gap-2">
-                                   <span className="text-[10px] font-black text-primary">TIMESTAMP UPDATE</span>
+                                   <span className="text-[10px] font-black text-primary">SYNC OK</span>
                                    <ChevronRight className="h-3 w-3 text-primary" />
                                 </div>
                               </div>
