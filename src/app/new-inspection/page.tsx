@@ -55,7 +55,7 @@ function InspectionForm() {
       const cleanLine = line.trim();
       if (!cleanLine) return;
       
-      // Match section headers like [SECTION_NAME]
+      // الكشف عن رؤوس الأقسام مثل [MESURES]
       const sectionMatch = cleanLine.match(/^\[(.*)\]$/);
       if (sectionMatch) {
         const sectionName = sectionMatch[1].trim().toUpperCase();
@@ -63,7 +63,7 @@ function InspectionForm() {
         return;
       }
 
-      // Read key=value only if inside [MESURES]
+      // قراءة المفتاح=القيمة فقط إذا كنا داخل قسم [MESURES]
       if (isInMesures && cleanLine.includes('=')) {
         const [key, ...valueParts] = cleanLine.split('=');
         const value = valueParts.join('=');
@@ -151,7 +151,7 @@ function InspectionForm() {
         setUploadedFile({ name: file.name, content })
         toast({
           title: "تم رفع الملف",
-          description: "تم استخراج المعطيات الفنية بنجاح.",
+          description: "تم استخراج المعطيات الفنية من قسم [MESURES] بنجاح.",
         })
       }
       reader.readAsText(file)
@@ -175,8 +175,6 @@ function InspectionForm() {
       const updatedLines = lines.map(line => {
         const cleanLine = line.trim();
         if (cleanLine.startsWith('0320=')) {
-          // Check if we are in CRC section by looking ahead or tracking state
-          // Simple approach: check for CRC tag in entire content as context
           const isCRC = content.indexOf('[CRC]') !== -1 && content.indexOf(line) > content.indexOf('[CRC]');
           return isCRC ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
@@ -430,18 +428,14 @@ function InspectionForm() {
                           <span>Rabattement feux de croisement</span>
                           <span className="text-[9px] opacity-50">Cat. P</span>
                         </p>
-                        <div className="grid grid-cols-3 gap-6">
+                        <div className="grid grid-cols-2 gap-6">
                           <div className="space-y-1">
-                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">OG (%)</div>
-                            <div className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0405'] || '-'}</div>
+                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">OG (%) [0491]</div>
+                            <div className="bg-white border px-2 py-1 text-center font-bold text-sm">{parsedData['0491'] || '-'}</div>
                           </div>
                           <div className="space-y-1">
-                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">OD (%)</div>
-                            <div className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0406'] || '-'}</div>
-                          </div>
-                          <div className="space-y-1">
-                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">Moyenne (%)</div>
-                            <div className="bg-white border px-1 py-0.5 text-center font-bold">{parsedData['0407'] || '-'}</div>
+                            <div className="flex justify-between font-bold text-[9px] text-[#8e8e63]">OD (%) [0493]</div>
+                            <div className="bg-white border px-2 py-1 text-center font-bold text-sm">{parsedData['0493'] || '-'}</div>
                           </div>
                         </div>
                       </div>
