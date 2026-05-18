@@ -20,10 +20,19 @@ import {
   Car,
   Upload,
   FileText,
-  X
+  X,
+  Save,
+  Library
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { generateInspectionFile, downloadFile, formatTechnicalTimestamp } from "@/lib/file-generator"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 function InspectionForm() {
   const { toast } = useToast()
@@ -39,14 +48,62 @@ function InspectionForm() {
   })
 
   const [uploadedFile, setUploadedFile] = useState<{ name: string, content: string } | null>(null)
+  const [savedStandards, setSavedStandards] = useState<any[]>([])
 
   useEffect(() => {
     if (protocol) {
       setFormData(prev => ({ ...prev, protocol }))
+      loadSavedStandards(protocol)
     }
   }, [protocol])
 
-  const isFormValid = formData.category !== "" && (protocol !== "PL" || (formData.materialNumber !== "" && formData.crcNumber !== ""))
+  const loadSavedStandards = (proto: string) => {
+    const saved = JSON.parse(localStorage.getItem('tech_forge_standards') || '{}')
+    setSavedStandards(saved[proto] || [])
+  }
+
+  const handleSaveToLibrary = () => {
+    if (!formData.materialNumber || !formData.crcNumber) {
+      toast({
+        variant: "destructive",
+        title: "بيانات ناقصة",
+        description: "يرجى إدخال رقم المتيريال والـ CRC أولاً.",
+      })
+      return
+    }
+
+    const saved = JSON.parse(localStorage.getItem('tech_forge_standards') || '{}')
+    if (!saved[protocol]) saved[protocol] = []
+    
+    const newEntry = {
+      id: Date.now().toString(),
+      materialNumber: formData.materialNumber,
+      crcNumber: formData.crcNumber,
+      label: `متيريال: ${formData.materialNumber}`
+    }
+
+    saved[protocol].push(newEntry)
+    localStorage.setItem('tech_forge_standards', JSON.stringify(saved))
+    loadSavedStandards(protocol)
+    
+    toast({
+      title: "تم الحفظ",
+      description: "تم حفظ الإعدادات في المكتبة بنجاح.",
+    })
+  }
+
+  const handleLoadStandard = (id: string) => {
+    const standard = savedStandards.find(s => s.id === id)
+    if (standard) {
+      setFormData(prev => ({
+        ...prev,
+        materialNumber: standard.materialNumber,
+        crcNumber: standard.crcNumber
+      }))
+    }
+  }
+
+  const isFormValid = formData.category !== "" && formData.materialNumber !== "" && formData.crcNumber !== ""
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -77,31 +134,24 @@ function InspectionForm() {
 
     if (uploadedFile) {
       let content = uploadedFile.content
-      
-      // Generic replacement for 0320 keys with current category extension
       content = content.replace(/(0320=)(.*)(\.)([RSFPG O])/gi, `$1${formData.materialNumber}$3${category}`)
-      // Second check for CRC 0320 (usually without extension)
       content = content.replace(/(\[CRC\][\s\S]*?0320=)(.*)/g, `$1${formData.crcNumber}`)
       
-      // Handle timestamp fields for different categories
       if (category === 'R') {
         content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
       } else if (category === 'S') {
         content = content.replace(/(0416=)(.*)/g, `$1${techTimestamp}`)
       } else if (category === 'F') {
-        // Category F has three timestamp fields
         content = content.replace(/(0427=)(.*)/g, `$1${techTimestamp}`)
         content = content.replace(/(0450=)(.*)/g, `$1${techTimestamp}`)
         content = content.replace(/(0468=)(.*)/g, `$1${techTimestamp}`)
       } else if (category === 'O') {
-        // Category O has timestamp in 0543
         content = content.replace(/(0543=)(.*)/g, `$1${techTimestamp}`)
       }
 
       finalContent = content
       fileName = uploadedFile.name
     } else {
-      // Default generation if no file is uploaded
       const mockData: any = {
         protocol: formData.protocol,
         vehicle: {
@@ -159,15 +209,33 @@ function InspectionForm() {
 
           <Card className="border-none shadow-2xl w-full overflow-hidden rounded-3xl">
             <CardHeader className="bg-slate-900 text-white p-8">
-              <CardTitle className="text-xl font-bold flex items-center gap-2">
-                <FileDown className="h-6 w-6 text-accent" />
-                بيانات التقرير المطلوب
-              </CardTitle>
-              <CardDescription className="text-slate-400">قم برفع الملف أو إدخال البيانات مباشرة.</CardDescription>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle className="text-xl font-bold flex items-center gap-2">
+                    <FileDown className="h-6 w-6 text-accent" />
+                    بيانات التقرير المطلوب
+                  </CardTitle>
+                  <CardDescription className="text-slate-400">قم برفع الملف أو إدخال البيانات مباشرة.</CardDescription>
+                </div>
+                {savedStandards.length > 0 && (
+                  <Select onValueChange={handleLoadStandard}>
+                    <SelectTrigger className="w-[180px] bg-white/10 border-white/20 text-white font-bold">
+                      <Library className="h-4 w-4 mr-2" />
+                      <SelectValue placeholder="اختر من المكتبة" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {savedStandards.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
             </CardHeader>
             
             <CardContent className="p-8 space-y-8">
-              {/* File Upload Section */}
               <div className="space-y-4">
                 <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
                   <Upload className="h-5 w-5 text-primary" /> رفع ملف مرجعي (اختياري)
@@ -210,7 +278,6 @@ function InspectionForm() {
                 )}
               </div>
 
-              {/* Category Selection */}
               <div className="space-y-4">
                 <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
                   <Layers className="h-5 w-5 text-primary" /> اختيار التصنيف (إجباري)
@@ -238,35 +305,43 @@ function InspectionForm() {
                 </RadioGroup>
               </div>
 
-              {protocol === "PL" && (
-                <div className="grid grid-cols-1 gap-6 pt-6 border-t border-slate-100">
-                  <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-6 pt-6 border-t border-slate-100">
+                <div className="space-y-3">
+                  <div className="flex justify-between items-center">
                     <Label htmlFor="material" className="flex items-center gap-2 text-lg font-bold text-slate-700">
                       <Hash className="h-5 w-5 text-primary" /> رقم المتيريال (Material No.)
                     </Label>
-                    <Input 
-                      id="material" 
-                      placeholder="أدخل الرقم هنا" 
-                      value={formData.materialNumber} 
-                      onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
-                      className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
-                    />
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={handleSaveToLibrary}
+                      className="text-primary font-bold hover:bg-primary/10 gap-1"
+                    >
+                      <Save className="h-4 w-4" /> حفظ في المكتبة
+                    </Button>
                   </div>
-                  
-                  <div className="space-y-3">
-                    <Label htmlFor="crc" className="flex items-center gap-2 text-lg font-bold text-slate-700">
-                      <Binary className="h-5 w-5 text-primary" /> رقم CRC
-                    </Label>
-                    <Input 
-                      id="crc" 
-                      placeholder="أدخل رقم الـ CRC" 
-                      value={formData.crcNumber} 
-                      onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} 
-                      className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
-                    />
-                  </div>
+                  <Input 
+                    id="material" 
+                    placeholder="أدخل الرقم هنا" 
+                    value={formData.materialNumber} 
+                    onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
+                    className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
+                  />
                 </div>
-              )}
+                
+                <div className="space-y-3">
+                  <Label htmlFor="crc" className="flex items-center gap-2 text-lg font-bold text-slate-700">
+                    <Binary className="h-5 w-5 text-primary" /> رقم CRC
+                  </Label>
+                  <Input 
+                    id="crc" 
+                    placeholder="أدخل رقم الـ CRC" 
+                    value={formData.crcNumber} 
+                    onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} 
+                    className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
+                  />
+                </div>
+              </div>
             </CardContent>
 
             <CardFooter className="p-8 bg-slate-50 border-t border-slate-100 flex justify-center">
@@ -284,10 +359,6 @@ function InspectionForm() {
               </Button>
             </CardFooter>
           </Card>
-          
-          <p className="mt-8 text-sm text-slate-400 text-center font-medium max-w-sm">
-            عند اختيار ملف، سيتم استبدال القيم التقنية داخله بالقيم المدخلة أعلاه مع الحفاظ على التنسيق.
-          </p>
         </main>
       </SidebarInset>
     </div>
