@@ -16,7 +16,8 @@ import {
   Hash,
   Binary,
   FileDown,
-  Layers
+  Layers,
+  Car
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { generateInspectionFile, downloadFile } from "@/lib/file-generator"
@@ -42,15 +43,6 @@ function InspectionForm() {
   const isFormValid = formData.category !== "" && (protocol !== "PL" || (formData.materialNumber !== "" && formData.crcNumber !== ""))
 
   const handleDownloadReports = () => {
-    if (!formData.category) {
-      toast({
-        variant: "destructive",
-        title: "خطأ في البيانات",
-        description: "يرجى اختيار أحد التصنيفات (R, S, F, P, G, O) أولاً.",
-      })
-      return
-    }
-
     const mockData: any = {
       protocol: formData.protocol,
       vehicle: {
@@ -69,6 +61,7 @@ function InspectionForm() {
       overallCondition: `Category: ${formData.category}`,
     }
 
+    // Generate and download the technical files
     const formats: ('p' | 'o' | 'f' | 's' | 'r')[] = ['p', 'o', 'f', 's', 'r']
     formats.forEach(f => {
       const { fileName, content } = generateInspectionFile(f, mockData)
@@ -76,8 +69,8 @@ function InspectionForm() {
     })
     
     toast({
-      title: "تم استخراج الملفات",
-      description: `تم تحميل ملفات الفحص بنجاح تحت تصنيف ${formData.category}.`,
+      title: "تم استخراج ملفات التقرير",
+      description: `تم إنشاء وتحميل ملفات الفحص بنجاح بالتنسيق التقني المطلوب.`,
     })
   }
 
@@ -86,38 +79,45 @@ function InspectionForm() {
   return (
     <main className="p-6 max-w-2xl mx-auto w-full flex flex-col items-center justify-center min-h-[calc(100vh-100px)]">
       <div className="mb-8 text-center w-full">
-        <h1 className="text-3xl font-black text-primary mb-2">Technical Inspection</h1>
-        <div className="bg-primary/10 text-primary px-6 py-2 rounded-full font-black inline-block">
-          PROTOCOL: {protocol}
+        <div className="bg-primary p-4 rounded-2xl inline-block mb-4 shadow-xl">
+          <Car className="h-10 w-10 text-white" />
+        </div>
+        <h1 className="text-3xl font-black text-slate-900 mb-2">إصدار تقرير فني</h1>
+        <div className="bg-primary/10 text-primary px-6 py-2 rounded-full font-black inline-block text-sm">
+          بروتوكول الفحص: {protocol}
         </div>
       </div>
 
-      <Card className="border-none shadow-2xl w-full overflow-hidden rounded-2xl">
-        <CardHeader className="bg-primary text-white p-8">
+      <Card className="border-none shadow-2xl w-full overflow-hidden rounded-3xl">
+        <CardHeader className="bg-slate-900 text-white p-8">
           <CardTitle className="text-xl font-bold flex items-center gap-2">
-            <FileDown className="h-6 w-6" />
-            إصدار التقرير الفني
+            <FileDown className="h-6 w-6 text-accent" />
+            بيانات التقرير المطلوب
           </CardTitle>
-          <CardDescription className="text-primary-foreground/80">يرجى تحديد التصنيف وإدخال البيانات المطلوبة.</CardDescription>
+          <CardDescription className="text-slate-400">يرجى ملء الحقول الإجبارية لاستخراج الملفات.</CardDescription>
         </CardHeader>
         
         <CardContent className="p-8 space-y-8">
           {/* Category Selection - Mandatory */}
           <div className="space-y-4">
             <Label className="flex items-center gap-2 text-lg font-bold text-slate-700">
-              <Layers className="h-5 w-5 text-primary" /> نوع التصنيف (إجباري)
+              <Layers className="h-5 w-5 text-primary" /> اختيار التصنيف (إجباري)
             </Label>
             <RadioGroup 
               value={formData.category} 
               onValueChange={(val) => setFormData({...formData, category: val})}
-              className="grid grid-cols-3 sm:grid-cols-6 gap-2"
+              className="grid grid-cols-3 sm:grid-cols-6 gap-3"
             >
               {categories.map((cat) => (
-                <div key={cat} className="flex flex-col items-center gap-2 border p-3 rounded-xl hover:bg-slate-50 transition-colors cursor-pointer has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                <div key={cat} className="relative">
                   <RadioGroupItem value={cat} id={`cat-${cat}`} className="sr-only" />
                   <Label 
                     htmlFor={`cat-${cat}`} 
-                    className={`text-2xl font-black cursor-pointer ${formData.category === cat ? 'text-primary' : 'text-slate-400'}`}
+                    className={`flex items-center justify-center h-14 w-full text-xl font-black rounded-xl border-2 transition-all cursor-pointer ${
+                      formData.category === cat 
+                      ? 'border-primary bg-primary text-white shadow-lg' 
+                      : 'border-slate-200 text-slate-400 hover:border-slate-300 hover:bg-slate-50'
+                    }`}
                   >
                     {cat}
                   </Label>
@@ -127,14 +127,14 @@ function InspectionForm() {
           </div>
 
           {protocol === "PL" && (
-            <div className="grid grid-cols-1 gap-6 pt-4 border-t">
+            <div className="grid grid-cols-1 gap-6 pt-6 border-t border-slate-100">
               <div className="space-y-3">
                 <Label htmlFor="material" className="flex items-center gap-2 text-lg font-bold text-slate-700">
                   <Hash className="h-5 w-5 text-primary" /> رقم المتيريال (Material No.)
                 </Label>
                 <Input 
                   id="material" 
-                  placeholder="أدخل رقم المتيريال هنا" 
+                  placeholder="أدخل الرقم هنا" 
                   value={formData.materialNumber} 
                   onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
                   className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
@@ -147,7 +147,7 @@ function InspectionForm() {
                 </Label>
                 <Input 
                   id="crc" 
-                  placeholder="أدخل رقم الـ CRC هنا" 
+                  placeholder="أدخل رقم الـ CRC" 
                   value={formData.crcNumber} 
                   onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} 
                   className="h-14 text-lg border-2 focus:ring-primary rounded-xl"
@@ -157,24 +157,24 @@ function InspectionForm() {
           )}
         </CardContent>
 
-        <CardFooter className="p-8 bg-slate-50 border-t flex justify-center">
+        <CardFooter className="p-8 bg-slate-50 border-t border-slate-100 flex justify-center">
           <Button 
             onClick={handleDownloadReports} 
             size="lg"
             disabled={!isFormValid}
-            className={`w-full h-16 text-xl font-black shadow-lg rounded-xl transition-all ${
+            className={`w-full h-16 text-xl font-black shadow-lg rounded-2xl transition-all ${
               isFormValid 
-              ? "bg-accent text-accent-foreground hover:bg-accent/90 hover:scale-[1.02]" 
-              : "bg-slate-300 text-slate-500 cursor-not-allowed"
+              ? "bg-accent text-accent-foreground hover:bg-accent/90 hover:scale-[1.01]" 
+              : "bg-slate-200 text-slate-400 cursor-not-allowed"
             }`}
           >
-            <Download className="mr-3 h-6 w-6" /> تحميل ملفات التقرير
+            <Download className="mr-3 h-6 w-6" /> تحميل التقرير الفني
           </Button>
         </CardFooter>
       </Card>
       
-      <p className="mt-8 text-sm text-muted-foreground italic text-center">
-        سيقوم النظام بإنشاء ملفات (.p, .o, .f, .s, .r) بشكل تلقائي بناءً على التصنيف المختار.
+      <p className="mt-8 text-sm text-slate-400 text-center font-medium max-w-sm">
+        عند الضغط على التحميل، سيتم إصدار ملف .r يحتوي على بيانات المتيريال والـ CRC بالتنسيق التقني المعتمد.
       </p>
     </main>
   )
@@ -182,7 +182,7 @@ function InspectionForm() {
 
 export default function NewInspectionPage() {
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-screen bg-slate-50">
       <AppSidebar />
       <SidebarInset className="flex-1 overflow-auto">
         <header className="flex h-16 items-center border-b px-6 bg-white shrink-0 sticky top-0 z-10 shadow-sm">
@@ -192,7 +192,7 @@ export default function NewInspectionPage() {
           </div>
         </header>
 
-        <Suspense fallback={<div className="p-6 flex justify-center"><Loader2 className="animate-spin" /></div>}>
+        <Suspense fallback={<div className="p-6 flex justify-center"><Loader2 className="animate-spin text-primary" /></div>}>
           <InspectionForm />
         </Suspense>
       </SidebarInset>

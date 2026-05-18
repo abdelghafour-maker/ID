@@ -1,8 +1,17 @@
 
 import {ValidateInspectionDataInput} from '@/ai/flows/inspection-data-validator';
 
+/**
+ * Formats a date to DDMMYYYYHHMMSS
+ */
+function formatTechnicalTimestamp(date: Date): string {
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  return `${pad(date.getDate())}${pad(date.getMonth() + 1)}${date.getFullYear()}${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
 export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r', data: ValidateInspectionDataInput): { fileName: string, content: string } {
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const techTimestamp = formatTechnicalTimestamp(new Date());
   const baseName = `inspection_${data.vehicle.vin}_${timestamp}`;
   let content = '';
   let ext = '';
@@ -17,7 +26,7 @@ export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r', data: 
       break;
     case 'o': // Observations
       ext = '.o';
-      content = `[OBSERVATIONS]\n${categoryInfo}${data.inspectionItems.map(item => `${item.component}=${item.status}|${item.notes || ''}`).join('\n')}\nOVERALL_CONDITION=${data.overallCondition}`;
+      content = `[OBSERVATIONS]\n${categoryInfo}${data.inspectionItems.length > 0 ? data.inspectionItems.map(item => `${item.component}=${item.status}|${item.notes || ''}`).join('\n') : 'NO_ITEMS'}\nOVERALL_CONDITION=${data.overallCondition}`;
       break;
     case 'f': // Final
       ext = '.f';
@@ -27,9 +36,16 @@ export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r', data: 
       ext = '.s';
       content = `[STATISTICS]\n${categoryInfo}ODOMETER=${data.vehicle.odometer}\n${data.inspectionItems.filter(i => i.measurement).map(i => `${i.component}_VAL=${i.measurement}`).join('\n')}`;
       break;
-    case 'r': // Report (Full Text)
+    case 'r': // Technical Report (Special Format)
       ext = '.r';
-      content = `TECHNICAL INSPECTION REPORT (${data.protocol})\n--------------------------\nClassification: ${data.overallCondition.replace('Category: ', '')}\nVehicle: ${data.vehicle.year} ${data.vehicle.make} ${data.vehicle.model}\nVIN: ${data.vehicle.vin}\n${data.protocol === 'PL' ? `Material No: ${data.vehicle.materialNumber}\nCRC No: ${data.vehicle.crcNumber}\n` : ''}Odometer: ${data.vehicle.odometer}\nInspector: ${data.inspectorName}\nCondition: ${data.overallCondition}\n\nComponents Summary:\n${data.inspectionItems.map(i => `- ${i.component}: ${i.status} (${i.measurement || 'No measurement'})`).join('\n')}`;
+      content = `[MESURES]
+0401=-02.4
+0403=${techTimestamp}
+0320=${data.vehicle.materialNumber || ''}.R
+[CRC]
+0401=735
+0403=2058
+0320=${data.vehicle.crcNumber || ''}`;
       break;
   }
 
