@@ -73,16 +73,22 @@ function InspectionForm() {
     const techTimestamp = formatTechnicalTimestamp(new Date())
     let finalContent = ""
     let fileName = ""
+    const category = formData.category
 
     if (uploadedFile) {
-      // Logic to replace values in the uploaded file content
       let content = uploadedFile.content
       
-      // Regular expressions to find the 0320 keys in MESURES and CRC sections
-      // This logic assumes the structure exists in the file
-      content = content.replace(/(0320=)(.*)(\.R)/g, `$1${formData.materialNumber}.R`)
+      // Generic replacement for 0320 keys with current category extension
+      content = content.replace(/(0320=)(.*)(\.)([RSFPG O])/gi, `$1${formData.materialNumber}$3${category}`)
+      // Second check for CRC 0320 (usually without extension)
       content = content.replace(/(\[CRC\][\s\S]*?0320=)(.*)/g, `$1${formData.crcNumber}`)
-      content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
+      
+      // Handle timestamp fields (0403 for R, 0416 for S)
+      if (category === 'R') {
+        content = content.replace(/(0403=)(.*)/g, `$1${techTimestamp}`)
+      } else if (category === 'S') {
+        content = content.replace(/(0416=)(.*)/g, `$1${techTimestamp}`)
+      }
 
       finalContent = content
       fileName = uploadedFile.name
@@ -106,7 +112,7 @@ function InspectionForm() {
         overallCondition: `Category: ${formData.category}`,
       }
       
-      const { fileName: genName, content: genContent } = generateInspectionFile('r', mockData)
+      const { fileName: genName, content: genContent } = generateInspectionFile(category.toLowerCase() as any, mockData)
       finalContent = genContent
       fileName = genName
     }
@@ -115,7 +121,7 @@ function InspectionForm() {
     
     toast({
       title: "تم استخراج ملف التقرير",
-      description: `تم تعديل وتحميل الملف بنجاح.`,
+      description: `تم تعديل وتحميل الملف بنجاح للفئة ${category}.`,
     })
   }
 
@@ -158,14 +164,14 @@ function InspectionForm() {
                 </div>
                 <div className="text-center">
                   <p className="font-bold text-slate-600">اضغط لرفع الملف</p>
-                  <p className="text-xs text-slate-400">يدعم ملفات النص والـ .r</p>
+                  <p className="text-xs text-slate-400">يدعم ملفات النص والـ .r أو .s</p>
                 </div>
                 <input 
                   type="file" 
                   ref={fileInputRef} 
                   onChange={handleFileChange} 
                   className="hidden" 
-                  accept=".r,.txt"
+                  accept=".r,.s,.txt"
                 />
               </div>
             ) : (
