@@ -19,6 +19,8 @@ const VehicleDetailsSchema = z.object({
   odometer: z.number().int().describe('Current odometer reading in kilometers or miles.'),
   licensePlate: z.string().optional().describe('The license plate number of the vehicle.'),
   vehicleType: z.enum(['car', 'truck', 'motorcycle', 'bus']).describe('Type of the vehicle.'),
+  materialNumber: z.string().optional().describe('Special material number used in PL protocol.'),
+  crcNumber: z.string().optional().describe('CRC reference number used in PL protocol.'),
 });
 
 const InspectionItemSchema = z.object({
@@ -30,6 +32,7 @@ const InspectionItemSchema = z.object({
 
 const ValidateInspectionDataInputSchema = z.object({
   vehicle: VehicleDetailsSchema.describe('Details of the vehicle being inspected.'),
+  protocol: z.string().optional().describe('The protocol used (e.g., PL, VL1, VL2).'),
   inspectionDate: z.string().datetime().describe('The date and time of the inspection in ISO 8601 format.'),
   inspectorName: z.string().describe('The name of the inspector.'),
   inspectionItems: z.array(InspectionItemSchema).describe('A list of detailed inspection results for various components.'),
@@ -66,7 +69,36 @@ const validateInspectionDataPrompt = ai.definePrompt({
   name: 'validateInspectionDataPrompt',
   input: {schema: ValidateInspectionDataInputSchema},
   output: {schema: ValidateInspectionDataOutputSchema},
-  prompt: `You are an AI expert in vehicle technical inspections, tasked with validating inspection data.\nYour goal is to identify anomalies, inconsistencies, or deviations from industry norms and best practices for vehicle safety and performance.\nConsider the provided vehicle details, inspection results, and any historical data to give a thorough assessment.\n\n---\nVehicle Details:\nMake: {{{vehicle.make}}}\nModel: {{{vehicle.model}}}\nVIN: {{{vehicle.vin}}}\nYear: {{{vehicle.year}}}\nOdometer: {{{vehicle.odometer}}}\nVehicle Type: {{{vehicle.vehicleType}}}\n{{#if vehicle.licensePlate}}License Plate: {{{vehicle.licensePlate}}}{{/if}}\n\nInspection Date: {{{inspectionDate}}}\nInspector Name: {{{inspectorName}}}\n\nInspection Items:\n{{#each inspectionItems}}\n- Component: {{{component}}}\n  Status: {{{status}}}\n  {{#if measurement}}Measurement: {{{measurement}}}{{/if}}\n  {{#if notes}}Notes: {{{notes}}}{{/if}}\n{{/each}}\n\nOverall Condition: {{{overallCondition}}}\n\n{{#if previousInspectionReport}}\nPrevious Inspection Report (for historical context):\n{{{previousInspectionReport}}}\n{{/if}}\n---\n\nBased on the above data, perform the following:\n1.  Determine if the inspection data is valid, considering typical industry standards for the vehicle's make, model, and year.\n2.  Identify any specific anomalies, such as:\n    -   Inconsistent component statuses (e.g., 'pass' but notes describe a severe issue).\n    -   Measurements outside expected ranges for the vehicle type.\n    -   Missing critical information.\n    -   Unusual wear or conditions given the vehicle's age/odometer.\n    -   Significant deviations compared to the previous inspection report (if provided).\n3.  For each anomaly, provide a clear description, its severity (low, medium, high, critical), and a suggested correction or action.\n4.  Provide general suggestions for improving the inspection or report, if applicable.\n5.  Summarize your findings in a comprehensive validationReport.\n\nOutput your response in JSON format according to the provided schema.`,
+  prompt: `You are an AI expert in vehicle technical inspections, tasked with validating inspection data.
+Your goal is to identify anomalies, inconsistencies, or deviations from industry norms and best practices for vehicle safety and performance.
+Consider the provided vehicle details, protocol ({{protocol}}), and inspection results.
+
+---
+Vehicle Details:
+Make: {{{vehicle.make}}}
+Model: {{{vehicle.model}}}
+VIN: {{{vehicle.vin}}}
+Year: {{{vehicle.year}}}
+Odometer: {{{vehicle.odometer}}}
+Vehicle Type: {{{vehicle.vehicleType}}}
+{{#if vehicle.materialNumber}}Material Number: {{{vehicle.materialNumber}}}{{/if}}
+{{#if vehicle.crcNumber}}CRC Number: {{{vehicle.crcNumber}}}{{/if}}
+
+Inspection Date: {{{inspectionDate}}}
+Inspector Name: {{{inspectorName}}}
+
+Inspection Items:
+{{#each inspectionItems}}
+- Component: {{{component}}}
+  Status: {{{status}}}
+  {{#if measurement}}Measurement: {{{measurement}}}{{/if}}
+  {{#if notes}}Notes: {{{notes}}}{{/if}}
+{{/each}}
+
+Overall Condition: {{{overallCondition}}}
+---
+
+Based on the above data, perform a thorough validation. If the protocol is PL, pay special attention to industrial standards. Summarize findings in the validationReport.`,
 });
 
 // Flow Definition
