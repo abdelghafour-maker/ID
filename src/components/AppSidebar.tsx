@@ -23,9 +23,9 @@ import { InstallButton } from "@/components/InstallButton"
 export function AppSidebar() {
   const pathname = usePathname()
 
-  // Note: in RTL layout, side="right" actually places the sidebar on the left side of the viewport.
+  // side="left" places the sidebar on the left side of the viewport.
   return (
-    <Sidebar side="right" collapsible="icon" className="border-l border-sidebar-border shadow-lg">
+    <Sidebar side="left" collapsible="icon" className="border-r border-sidebar-border shadow-lg">
       <SidebarHeader className="p-4 flex flex-row items-center gap-2">
         <div className="bg-accent rounded-lg p-2 flex items-center justify-center">
           <Car className="h-6 w-6 text-sidebar-primary-foreground" />

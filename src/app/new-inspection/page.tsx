@@ -63,7 +63,7 @@ function InspectionForm() {
   useEffect(() => {
     if (!mounted || !formData.category) return;
     
-    const library = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}');
+    const library = JSON.parse(localStorage.getItem('tech_forge_library_v5') || '{"PL":{},"VL1":{},"VL2":{}}');
     const savedData = library[protocol]?.[formData.category];
     
     if (savedData) {
@@ -87,7 +87,7 @@ function InspectionForm() {
       return;
     }
 
-    const library = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}');
+    const library = JSON.parse(localStorage.getItem('tech_forge_library_v5') || '{"PL":{},"VL1":{},"VL2":{}}');
     if (!library[protocol]) library[protocol] = {};
     
     library[protocol][formData.category] = {
@@ -95,7 +95,7 @@ function InspectionForm() {
       crcNumber: formData.crcNumber
     };
 
-    localStorage.setItem('tech_forge_library_v4', JSON.stringify(library));
+    localStorage.setItem('tech_forge_library_v5', JSON.stringify(library));
     toast({
       title: "تم الحفظ",
       description: `تم حفظ بيانات الصنف ${formData.category} لبروتوكول ${protocol} بنجاح.`,
@@ -229,9 +229,9 @@ function InspectionForm() {
           return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
 
-        // P Category: Manual Edits only, NO auto-time for 0494 per user request
+        // P Category: Keep 0494 original, manual edits for OG/OD
         if (category === 'P') {
-          if (k === '0494') return line; // Keep original
+          if (k === '0494') return line;
           if (editedData[editKey] !== undefined) {
             return `${k}=${editedData[editKey]}`;
           }
@@ -243,7 +243,7 @@ function InspectionForm() {
           return currentSection === 'CRC' ? `${k}=${crcTimestamp}` : `${k}=${techTimestamp}`;
         }
 
-        // R Category: Keep 0403 original per user request
+        // R Category: Keep 0403 original
         if (category === 'R' && k === '0403') {
           return line;
         }
@@ -286,8 +286,8 @@ function InspectionForm() {
         <main className="p-6 w-full max-w-none">
           <div className="flex flex-col lg:flex-row gap-6 items-start w-full">
             
-            {/* Left Sidebar Config */}
-            <div className="w-full lg:w-[380px] shrink-0 space-y-6 lg:sticky lg:top-20">
+            {/* Left Config Panel */}
+            <div className="w-full lg:w-[400px] shrink-0 space-y-6 lg:sticky lg:top-20">
               <Card className="border-none shadow-xl overflow-hidden rounded-2xl bg-white">
                 <CardHeader className="bg-slate-900 text-white p-5">
                   <div className="text-sm font-black flex items-center gap-2 uppercase">
@@ -348,7 +348,7 @@ function InspectionForm() {
                     )}
                   </div>
 
-                  {/* Library Data */}
+                  {/* Library Identifiers */}
                   <div className="space-y-4 pt-4 border-t border-slate-100">
                     <div className="flex items-center justify-between">
                       <Label className="text-[10px] font-black text-slate-500 uppercase">Identifiers</Label>
@@ -382,17 +382,17 @@ function InspectionForm() {
                 </CardFooter>
               </Card>
 
-              {/* Download Safety Warning */}
+              {/* Safety Alert */}
               <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl flex items-start gap-3 shadow-sm">
                 <AlertTriangle className="h-5 w-5 text-blue-500 shrink-0" />
-                <p className="text-[11px] font-bold text-blue-900 leading-relaxed">تنبيه: تأكد من إغلاق أو حذف الملف القديم في مجلد التنزيلات قبل التحميل لضمان عدم تغيير اسم الملف الجديد.</p>
+                <p className="text-[11px] font-bold text-blue-900 leading-relaxed">تنبيه: تأكد من إغلاق أو حذف الملف القديم في مجلد التنزيلات قبل التحميل لضمان عدم تغيير اسم الملف الجديد من قبل المتصفح.</p>
               </div>
             </div>
 
-            {/* Right Main Content */}
+            {/* Right Main Panel */}
             <div className="flex-1 w-full space-y-6 min-w-0">
               
-              {/* Timing Dashboard Card */}
+              {/* Dashboard Timing */}
               <Card className="border-none shadow-lg overflow-hidden rounded-2xl bg-slate-900 text-white w-full">
                 <CardHeader className="border-b border-white/10 p-5 flex flex-row items-center justify-between">
                   <div className="text-sm font-black flex items-center gap-2 uppercase tracking-tighter">
@@ -435,7 +435,7 @@ function InspectionForm() {
                 </CardContent>
               </Card>
 
-              {/* Main Technical Editor Card */}
+              {/* Main Technical Editor */}
               <Card className="border-none shadow-xl overflow-hidden rounded-2xl bg-white w-full">
                 <CardHeader className="bg-slate-50 border-b border-slate-200 p-5 flex flex-row items-center justify-between">
                   <div className="text-sm font-black text-slate-700 flex items-center gap-2 uppercase">
@@ -456,28 +456,28 @@ function InspectionForm() {
                     <div className="flex flex-col items-center justify-center py-48 text-slate-300">
                       <Gauge className="h-24 w-24 mb-6 opacity-10" />
                       <p className="font-black text-xl">يرجى رفع ملف لبدء التعديل التقني</p>
-                      <p className="text-xs font-bold mt-2 opacity-50">Upload a data file to activate the editor</p>
+                      <p className="text-xs font-bold mt-2 opacity-50">Upload a data file to activate the comparison editor</p>
                     </div>
                   ) : (
                     <div className="space-y-10">
                       
-                      {/* Section Comparison Header */}
+                      {/* Header for Comparison */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 border-b-2 border-slate-100 pb-4">
-                        <div className="font-black text-primary flex items-center gap-2 text-xs uppercase tracking-widest">
-                          <Edit3 className="h-4 w-4" /> Modified / Live Editor (المعدلة - يسار)
+                        <div className="font-black text-primary flex items-center gap-2 text-xs uppercase tracking-widest order-2 md:order-1">
+                          <Edit3 className="h-4 w-4" /> Modified Data (المعدلة - يسار)
                         </div>
-                        <div className="font-black text-slate-400 flex items-center justify-end gap-2 text-xs uppercase tracking-widest">
+                        <div className="font-black text-slate-400 flex items-center justify-end gap-2 text-xs uppercase tracking-widest order-1 md:order-2">
                           Original Reference (الأصلية - يمين) <History className="h-4 w-4" />
                         </div>
                       </div>
 
-                      {/* P Category Specific Fields */}
+                      {/* Category P UI */}
                       {formData.category === 'P' && (
                         <div className="space-y-6">
                           {['0491', '0493'].map((line) => (
                             <div key={line} className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start p-6 rounded-2xl border border-slate-50 hover:border-primary/20 hover:bg-slate-50/50 transition-all">
-                              {/* Left: Interactive Modified */}
-                              <div className="space-y-4">
+                              {/* Left: Interactive Editor */}
+                              <div className="space-y-4 order-2 md:order-1">
                                 <Badge className="bg-primary text-white font-black px-4 py-1">LINE [{line}] - RABATTEMENT</Badge>
                                 <div className="grid grid-cols-2 gap-4">
                                   <div>
@@ -501,8 +501,8 @@ function InspectionForm() {
                                 </div>
                               </div>
                               
-                              {/* Right: Static Original */}
-                              <div className="flex gap-4 justify-end opacity-40 grayscale hover:grayscale-0 transition-all pt-8 md:pt-10">
+                              {/* Right: Original View */}
+                              <div className="flex gap-4 justify-end opacity-40 grayscale hover:grayscale-0 transition-all pt-8 md:pt-10 order-1 md:order-2">
                                  <div className="w-32 text-center">
                                     <Label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Orig. CRC</Label>
                                     <div className="h-14 flex items-center justify-center bg-slate-50 border border-slate-100 rounded-lg font-mono text-sm text-slate-500" dir="ltr">
@@ -518,31 +518,29 @@ function InspectionForm() {
                               </div>
                             </div>
                           ))}
-                          
-                          {/* 0494 Indicator */}
                           <div className="bg-slate-50 p-4 rounded-xl border border-dashed border-slate-200 flex justify-between items-center opacity-70">
-                             <p className="text-xs font-bold text-slate-500">السطر [0494]: سيبقى كما هو في الملف الأصلي (لا يوجد تحديث تلقائي للوقت).</p>
-                             <Badge variant="outline" className="font-mono">{parsedData['MESURES_0494'] || 'N/A'}</Badge>
+                             <p className="text-xs font-bold text-slate-500">ملاحظة: السطر [0494] لن يتم تحديث وقته تلقائياً لضمان بقاء البيانات الأصلية.</p>
+                             <Badge variant="outline" className="font-mono" dir="ltr">{parsedData['MESURES_0494'] || 'N/A'}</Badge>
                           </div>
                         </div>
                       )}
 
-                      {/* Common System Identifiers */}
+                      {/* Common System Mappings */}
                       <div className="space-y-4 pt-10 border-t border-slate-100">
                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2 mb-6">
-                           <Cpu className="h-4 w-4" /> Global Identifiers & System Mapping
+                           <Cpu className="h-4 w-4" /> Global Identifiers & Mapping
                          </h4>
                          <div className="grid grid-cols-1 gap-4">
                            {['0401', '0320'].map((key) => (
                              <div key={key} className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center p-4 rounded-xl border border-slate-50 bg-slate-50/20">
-                                <div className="flex items-center gap-6">
+                                <div className="flex items-center gap-6 order-2 md:order-1">
                                   <Badge variant="outline" className="font-mono text-xs w-20 h-10 flex items-center justify-center bg-white">[{key}]</Badge>
                                   <div className="flex-1 bg-white border border-primary/20 rounded-xl p-4 font-mono text-md text-primary font-black shadow-sm flex justify-between items-center" dir="ltr">
                                     <span>{key === '0320' ? `${formData.materialNumber}.${formData.category}` : (editedData[`MESURES_${key}`] ?? parsedData[`MESURES_${key}`] ?? '-')}</span>
                                     <span className="text-[10px] text-slate-300 font-bold uppercase tracking-widest ml-4">LIVE</span>
                                   </div>
                                 </div>
-                                <div className="flex items-center justify-end gap-6 opacity-30">
+                                <div className="flex items-center justify-end gap-6 opacity-30 order-1 md:order-2">
                                   <div className="bg-slate-100/50 border border-slate-100 rounded-xl p-4 font-mono text-sm text-slate-500 min-w-[240px] text-right" dir="ltr">
                                     {parsedData[`MESURES_${key}`] || '-'}
                                   </div>
@@ -553,7 +551,7 @@ function InspectionForm() {
                          </div>
                       </div>
 
-                      {/* Special Category Status Cards */}
+                      {/* Special Category Visualizers */}
                       <div className="grid grid-cols-1 gap-6">
                         {formData.category === 'F' && (
                           <div className="bg-slate-900 text-white p-8 rounded-3xl space-y-6 shadow-2xl border-l-8 border-accent">
@@ -563,12 +561,9 @@ function InspectionForm() {
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                               {['1106', '1206', '1135', '1235', '1258', '1007'].map(k => (
-                                <div key={k} className="bg-white/5 p-4 rounded-xl border border-white/10 flex flex-col items-center gap-2 group hover:bg-white/10 transition-all cursor-default">
-                                  <span className="font-black text-xs text-white/30 uppercase group-hover:text-accent transition-colors">LINE {k}</span>
-                                  <div className="flex items-center gap-1">
-                                     <ChevronRight className="h-3 w-3 text-accent" />
-                                     <span className="text-[10px] font-black text-white/80">AUTO UPDATE</span>
-                                  </div>
+                                <div key={k} className="bg-white/5 p-4 rounded-xl border border-white/10 flex flex-col items-center gap-2">
+                                  <span className="font-black text-xs text-white/30 uppercase">LINE {k}</span>
+                                  <Badge variant="outline" className="text-[9px] font-black text-accent border-accent/20">AUTO TIME</Badge>
                                 </div>
                               ))}
                             </div>
@@ -576,13 +571,13 @@ function InspectionForm() {
                         )}
 
                         {formData.category === 'R' && (
-                          <div className="bg-amber-50 border border-amber-200 p-6 rounded-3xl flex items-center gap-6 shadow-sm">
-                             <div className="bg-amber-500 p-4 rounded-2xl shadow-lg shadow-amber-200">
+                          <div className="bg-amber-50 border border-amber-200 p-6 rounded-3xl flex items-center gap-6">
+                             <div className="bg-amber-500 p-4 rounded-2xl shadow-lg">
                                 <History className="h-6 w-6 text-white" />
                              </div>
                              <div>
-                                <p className="text-sm font-black text-amber-900 uppercase tracking-tight mb-1">R-Category (Ripage) Restriction</p>
-                                <p className="text-xs text-amber-700 font-bold opacity-80">تم استثناء السطر 0403 من التحديث التلقائي للحفاظ على بيانات الجهاز الأصلية.</p>
+                                <p className="text-sm font-black text-amber-900 uppercase tracking-tight mb-1">R-Category Restriction Active</p>
+                                <p className="text-xs text-amber-700 font-bold opacity-80">تم استثناء السطر 0403 من التحديث التلقائي للوقت للحفاظ على بيانات الجهاز الأصلية.</p>
                              </div>
                           </div>
                         )}

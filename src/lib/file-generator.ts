@@ -11,14 +11,14 @@ export function formatTechnicalTimestamp(date: Date): string {
 
 /**
  * Formats a CRC timestamp from the full technical timestamp
- * Rule based on user examples: Year 2026 -> 2036.
- * It seems to be 2000 + (Year - 2000 + 10) = 2010 + (Year - 2000)
+ * Rule: 2024 -> 2034, 2026 -> 2036
  */
 export function formatCRCTimestamp(techTimestamp: string): string {
   if (!techTimestamp || techTimestamp.length < 8) return "2024";
   const yearStr = techTimestamp.substring(4, 8);
   const year = parseInt(yearStr);
-  const crcYear = 2010 + (year - 2000); // 2026 -> 2036
+  if (isNaN(year)) return "2024";
+  const crcYear = 2010 + (year - 2000); 
   return crcYear.toString();
 }
 
@@ -49,9 +49,6 @@ export function generateInspectionFile(type: 'p' | 'o' | 'f' | 's' | 'r' | 'g', 
       break;
     case 'p':
       content = `[MESURES]\n0491=01.5\n0493=01.8\n0494=${techTimestamp}\n0320=${material}.P\n[CRC]\n0491=412\n0493=415\n0494=${crcTimestamp}\n0320=${crc}`;
-      break;
-    case 'g':
-      content = `[GENERAL]\nCATEGORY=${category}\nPROTOCOL=${data.protocol}\nMATERIAL=${material}\nCRC=${crc}\nTIMESTAMP=${techTimestamp}`;
       break;
     default:
       content = `[DATA]\nCATEGORY=${category}\nMATERIAL=${material}\nCRC=${crc}\nTIMESTAMP=${techTimestamp}`;
