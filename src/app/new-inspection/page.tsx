@@ -59,7 +59,7 @@ function InspectionForm() {
     setMounted(true)
   }, [])
 
-  // Library Management - Load Data
+  // Library Management - Load Data from Browser Storage (v5)
   useEffect(() => {
     if (!mounted || !formData.category) return;
     
@@ -81,9 +81,11 @@ function InspectionForm() {
     }
   }, [mounted, formData.category, protocol]);
 
-  // AUTO-SAVE Identifiers
+  // AUTO-SAVE Identifiers to Browser Storage (v5)
   useEffect(() => {
-    if (!mounted || !formData.category || (!formData.materialNumber && !formData.crcNumber)) return;
+    if (!mounted || !formData.category) return;
+    // Don't save if both are empty to avoid overwriting with blanks
+    if (formData.materialNumber === "" && formData.crcNumber === "") return;
 
     const saveTimeout = setTimeout(() => {
       const library = JSON.parse(localStorage.getItem('tech_forge_library_v5') || '{"PL":{},"VL1":{},"VL2":{}}');
@@ -95,7 +97,7 @@ function InspectionForm() {
       };
 
       localStorage.setItem('tech_forge_library_v5', JSON.stringify(library));
-    }, 1000); // Auto-save after 1 second of inactivity
+    }, 800); // Save after 800ms of inactivity
 
     return () => clearTimeout(saveTimeout);
   }, [formData.materialNumber, formData.crcNumber, formData.category, protocol, mounted]);
@@ -227,7 +229,7 @@ function InspectionForm() {
           return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
 
-        // P Category: No auto update for 0494 (Keep Original)
+        // P Category: Keep 0494 original
         if (category === 'P' && k === '0494') {
           return line;
         }
@@ -343,11 +345,11 @@ function InspectionForm() {
                     )}
                   </div>
 
-                  {/* Identifiers with Auto-Save */}
+                  {/* Identifiers with FULL Auto-Save across sessions */}
                   <div className="space-y-4 pt-4 border-t border-slate-100">
                     <div className="flex items-center justify-between">
-                      <Label className="text-[10px] font-black text-slate-500 uppercase">Identifiers (حفظ تلقائي)</Label>
-                      <Badge variant="outline" className="h-5 text-[8px] bg-green-50 text-green-600 border-green-200">Auto-Save Active</Badge>
+                      <Label className="text-[10px] font-black text-slate-500 uppercase">Identifiers (حفظ مستمر)</Label>
+                      <Badge variant="outline" className="h-5 text-[8px] bg-green-50 text-green-600 border-green-200">Session Memory Active</Badge>
                     </div>
                     <div className="grid grid-cols-1 gap-3">
                       <div className="space-y-1">
@@ -386,7 +388,7 @@ function InspectionForm() {
               {/* Safety Alert */}
               <div className="bg-blue-50 border border-blue-200 p-4 rounded-xl flex items-start gap-3 shadow-sm">
                 <AlertTriangle className="h-5 w-5 text-blue-500 shrink-0" />
-                <p className="text-[11px] font-bold text-blue-900 leading-relaxed">تنبيه: تأكد من إغلاق أو حذف الملف القديم في مجلد التنزيلات قبل التحميل لضمان عدم تغيير اسم الملف الجديد من قبل المتصفح.</p>
+                <p className="text-[11px] font-bold text-blue-900 leading-relaxed">تنبيه: يتم حفظ بيانات المتيريال والـ CRC تلقائياً لكل صنف. ستجدها جاهزة في المرة القادمة عند اختيار نفس الصنف.</p>
               </div>
             </div>
 
@@ -520,7 +522,7 @@ function InspectionForm() {
                             </div>
                           ))}
                           <div className="bg-slate-50 p-4 rounded-xl border border-dashed border-slate-200 flex justify-between items-center opacity-70">
-                             <p className="text-xs font-bold text-slate-500">ملاحظة: السطر [0494] لن يتم تحديث وقته تلقائياً لضمان بقاء البيانات الأصلية.</p>
+                             <p className="text-xs font-bold text-slate-500">ملاحظة: السطر [0494] سيبقى كما هو في الملف الأصلي دون تغيير.</p>
                              <Badge variant="outline" className="font-mono" dir="ltr">{parsedData['MESURES_0494'] || 'N/A'}</Badge>
                           </div>
                         </div>
@@ -578,7 +580,7 @@ function InspectionForm() {
                              </div>
                              <div>
                                 <p className="text-sm font-black text-amber-900 uppercase tracking-tight mb-1">R-Category Restriction Active</p>
-                                <p className="text-xs text-amber-700 font-bold opacity-80">تم استثناء السطر 0403 من التحديث التلقائي للوقت للحفاظ على بيانات الجهاز الأصلية.</p>
+                                <p className="text-xs text-amber-700 font-bold opacity-80">تم استثناء السطر 0403 من التحديث التلقائي للحفاظ على بيانات الجهاز الأصلية.</p>
                              </div>
                           </div>
                         )}

@@ -37,8 +37,8 @@ export default function StandardsPage() {
   const [searchTerm, setSearchTerm] = useState("")
 
   useEffect(() => {
-    // Synchronized to use tech_forge_library_v4
-    const saved = JSON.parse(localStorage.getItem('tech_forge_library_v4') || '{"PL":{},"VL1":{},"VL2":{}}')
+    // Corrected to use tech_forge_library_v5 to match NewInspectionPage
+    const saved = JSON.parse(localStorage.getItem('tech_forge_library_v5') || '{"PL":{},"VL1":{},"VL2":{}}')
     setLibrary(saved)
   }, [])
 
@@ -46,7 +46,7 @@ export default function StandardsPage() {
     const updated = { ...library }
     if (updated[protocol]) {
       delete updated[protocol][category]
-      localStorage.setItem('tech_forge_library_v4', JSON.stringify(updated))
+      localStorage.setItem('tech_forge_library_v5', JSON.stringify(updated))
       setLibrary(updated)
       toast({
         title: "تم الحذف",
@@ -58,7 +58,7 @@ export default function StandardsPage() {
   const handleClearAll = (protocol: string) => {
     const updated = { ...library }
     updated[protocol] = {}
-    localStorage.setItem('tech_forge_library_v4', JSON.stringify(updated))
+    localStorage.setItem('tech_forge_library_v5', JSON.stringify(updated))
     setLibrary(updated)
     toast({
       title: "تم مسح الكل",
