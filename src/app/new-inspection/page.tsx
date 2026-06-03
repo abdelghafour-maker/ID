@@ -83,7 +83,7 @@ function InspectionForm() {
 
   // AUTO-SAVE Identifiers
   useEffect(() => {
-    if (!mounted || !formData.category || !formData.materialNumber || !formData.crcNumber) return;
+    if (!mounted || !formData.category || (!formData.materialNumber && !formData.crcNumber)) return;
 
     const saveTimeout = setTimeout(() => {
       const library = JSON.parse(localStorage.getItem('tech_forge_library_v5') || '{"PL":{},"VL1":{},"VL2":{}}');
@@ -95,31 +95,10 @@ function InspectionForm() {
       };
 
       localStorage.setItem('tech_forge_library_v5', JSON.stringify(library));
-    }, 1000); // Save after 1 second of inactivity
+    }, 1000); // Auto-save after 1 second of inactivity
 
     return () => clearTimeout(saveTimeout);
   }, [formData.materialNumber, formData.crcNumber, formData.category, protocol, mounted]);
-
-  const handleSaveToLibrary = () => {
-    if (!formData.category) {
-      toast({ variant: "destructive", title: "خطأ", description: "يرجى اختيار التصنيف أولاً" });
-      return;
-    }
-
-    const library = JSON.parse(localStorage.getItem('tech_forge_library_v5') || '{"PL":{},"VL1":{},"VL2":{}}');
-    if (!library[protocol]) library[protocol] = {};
-    
-    library[protocol][formData.category] = {
-      materialNumber: formData.materialNumber,
-      crcNumber: formData.crcNumber
-    };
-
-    localStorage.setItem('tech_forge_library_v5', JSON.stringify(library));
-    toast({
-      title: "تم الحفظ",
-      description: `تم حفظ بيانات الصنف ${formData.category} بنجاح.`,
-    });
-  }
 
   // Live clock sync
   useEffect(() => {
@@ -248,7 +227,7 @@ function InspectionForm() {
           return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
 
-        // P Category: No auto update for 0494
+        // P Category: No auto update for 0494 (Keep Original)
         if (category === 'P' && k === '0494') {
           return line;
         }
@@ -275,11 +254,11 @@ function InspectionForm() {
     downloadFile(uploadedFile.name, updatedLines.join('\n'))
     toast({
       title: "تم التحميل بنجاح",
-      description: "تم تصدير الملف. هام: يرجى حذف النسخة السابقة من مجلد التحميلات إذا كانت تحمل نفس الاسم لتجنب تضارب الملفات.",
+      description: "هام: يرجى حذف النسخة السابقة من مجلد التحميلات إذا كانت تحمل نفس الاسم لتجنب تضارب الملفات.",
     })
   }
 
-  const isFormValid = formData.category !== "" && formData.materialNumber !== "" && formData.crcNumber !== ""
+  const isFormValid = formData.category !== "" && (formData.materialNumber !== "" || formData.crcNumber !== "")
   const categories = ['R', 'S', 'F', 'P', 'G', 'O']
 
   return (
@@ -368,7 +347,7 @@ function InspectionForm() {
                   <div className="space-y-4 pt-4 border-t border-slate-100">
                     <div className="flex items-center justify-between">
                       <Label className="text-[10px] font-black text-slate-500 uppercase">Identifiers (حفظ تلقائي)</Label>
-                      <Badge variant="outline" className="h-5 text-[8px] bg-green-50 text-green-600 border-green-200">Auto-Sync Enabled</Badge>
+                      <Badge variant="outline" className="h-5 text-[8px] bg-green-50 text-green-600 border-green-200">Auto-Save Active</Badge>
                     </div>
                     <div className="grid grid-cols-1 gap-3">
                       <div className="space-y-1">

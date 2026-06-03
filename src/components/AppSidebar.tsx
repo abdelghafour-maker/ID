@@ -3,7 +3,11 @@
 
 import { 
   LayoutDashboard, 
-  Car
+  Car,
+  ChevronDown,
+  FileText,
+  ClipboardCheck,
+  ShieldAlert
 } from "lucide-react"
 import {
   Sidebar,
@@ -15,7 +19,15 @@ import {
   SidebarMenuItem,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
 } from "@/components/ui/sidebar"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { InstallButton } from "@/components/InstallButton"
@@ -23,7 +35,6 @@ import { InstallButton } from "@/components/InstallButton"
 export function AppSidebar() {
   const pathname = usePathname()
 
-  // side="left" places the sidebar on the left side of the viewport.
   return (
     <Sidebar side="left" collapsible="icon" className="border-r border-sidebar-border shadow-lg">
       <SidebarHeader className="p-4 flex flex-row items-center gap-2">
@@ -38,20 +49,51 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              <SidebarMenuItem>
-                <SidebarMenuButton 
-                  asChild 
-                  isActive={pathname === "/"}
-                  tooltip="إختر نوع الفحص الفني"
-                  className="hover:bg-sidebar-accent/50 transition-colors h-12"
-                >
-                  <Link href="/">
-                    <LayoutDashboard className="h-5 w-5" />
-                    <span className="font-black text-sm">إختر نوع الفحص الفني</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
               
+              {/* Collapsible Dropdown for Inspection Types */}
+              <Collapsible defaultOpen className="group/collapsible">
+                <SidebarMenuItem>
+                  <CollapsibleTrigger asChild>
+                    <SidebarMenuButton 
+                      tooltip="إختر نوع الفحص الفني"
+                      className="hover:bg-sidebar-accent/50 transition-colors h-12"
+                    >
+                      <LayoutDashboard className="h-5 w-5" />
+                      <span className="font-black text-sm">إختر نوع الفحص الفني</span>
+                      <ChevronDown className="ml-auto h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                    </SidebarMenuButton>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>
+                    <SidebarMenuSub className="border-l-accent/20">
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={pathname.includes("protocol=PL")}>
+                          <Link href="/new-inspection?protocol=PL" className="flex items-center gap-2">
+                            <FileText className="h-4 w-4 text-primary" />
+                            <span className="font-bold">بروتوكول PL</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={pathname.includes("protocol=VL1")}>
+                          <Link href="/new-inspection?protocol=VL1" className="flex items-center gap-2">
+                            <ClipboardCheck className="h-4 w-4 text-accent" />
+                            <span className="font-bold">بروتوكول VL1</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                      <SidebarMenuSubItem>
+                        <SidebarMenuSubButton asChild isActive={pathname.includes("protocol=VL2")}>
+                          <Link href="/new-inspection?protocol=VL2" className="flex items-center gap-2">
+                            <ShieldAlert className="h-4 w-4 text-destructive" />
+                            <span className="font-bold">بروتوكول VL2</span>
+                          </Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    </SidebarMenuSub>
+                  </CollapsibleContent>
+                </SidebarMenuItem>
+              </Collapsible>
+
               {/* App Installation Option */}
               <InstallButton />
               
