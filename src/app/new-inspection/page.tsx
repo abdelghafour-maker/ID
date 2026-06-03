@@ -59,7 +59,7 @@ function InspectionForm() {
     setMounted(true)
   }, [])
 
-  // Library Management
+  // Library Management - Load Data
   useEffect(() => {
     if (!mounted || !formData.category) return;
     
@@ -81,6 +81,25 @@ function InspectionForm() {
     }
   }, [mounted, formData.category, protocol]);
 
+  // AUTO-SAVE Identifiers
+  useEffect(() => {
+    if (!mounted || !formData.category || !formData.materialNumber || !formData.crcNumber) return;
+
+    const saveTimeout = setTimeout(() => {
+      const library = JSON.parse(localStorage.getItem('tech_forge_library_v5') || '{"PL":{},"VL1":{},"VL2":{}}');
+      if (!library[protocol]) library[protocol] = {};
+      
+      library[protocol][formData.category] = {
+        materialNumber: formData.materialNumber,
+        crcNumber: formData.crcNumber
+      };
+
+      localStorage.setItem('tech_forge_library_v5', JSON.stringify(library));
+    }, 1000); // Save after 1 second of inactivity
+
+    return () => clearTimeout(saveTimeout);
+  }, [formData.materialNumber, formData.crcNumber, formData.category, protocol, mounted]);
+
   const handleSaveToLibrary = () => {
     if (!formData.category) {
       toast({ variant: "destructive", title: "خطأ", description: "يرجى اختيار التصنيف أولاً" });
@@ -98,7 +117,7 @@ function InspectionForm() {
     localStorage.setItem('tech_forge_library_v5', JSON.stringify(library));
     toast({
       title: "تم الحفظ",
-      description: `تم حفظ بيانات الصنف ${formData.category} لبروتوكول ${protocol} بنجاح.`,
+      description: `تم حفظ بيانات الصنف ${formData.category} بنجاح.`,
     });
   }
 
@@ -229,12 +248,9 @@ function InspectionForm() {
           return currentSection === 'CRC' ? `0320=${formData.crcNumber}` : `0320=${formData.materialNumber}.${category}`;
         }
 
-        // P Category: Keep 0494 original, manual edits for OG/OD
-        if (category === 'P') {
-          if (k === '0494') return line;
-          if (editedData[editKey] !== undefined) {
-            return `${k}=${editedData[editKey]}`;
-          }
+        // P Category: No auto update for 0494
+        if (category === 'P' && k === '0494') {
+          return line;
         }
 
         // F Category: Update all 6 session times
@@ -248,7 +264,7 @@ function InspectionForm() {
           return line;
         }
 
-        // Apply any other manual edits
+        // Apply manual edits
         if (editedData[editKey] !== undefined) {
           return `${k}=${editedData[editKey]}`;
         }
@@ -259,7 +275,7 @@ function InspectionForm() {
     downloadFile(uploadedFile.name, updatedLines.join('\n'))
     toast({
       title: "تم التحميل بنجاح",
-      description: "تم تصدير الملف. يرجى حذف النسخة السابقة من مجلد التحميلات إذا كانت تحمل نفس الاسم لتجنب تضارب الملفات.",
+      description: "تم تصدير الملف. هام: يرجى حذف النسخة السابقة من مجلد التحميلات إذا كانت تحمل نفس الاسم لتجنب تضارب الملفات.",
     })
   }
 
@@ -348,28 +364,34 @@ function InspectionForm() {
                     )}
                   </div>
 
-                  {/* Library Identifiers */}
+                  {/* Identifiers with Auto-Save */}
                   <div className="space-y-4 pt-4 border-t border-slate-100">
                     <div className="flex items-center justify-between">
-                      <Label className="text-[10px] font-black text-slate-500 uppercase">Identifiers</Label>
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        onClick={handleSaveToLibrary}
-                        disabled={!formData.category}
-                        className="h-7 text-[9px] gap-1 font-black border-primary text-primary hover:bg-primary hover:text-white"
-                      >
-                        <Save className="h-3 w-3" /> حفظ للمكتبة
-                      </Button>
+                      <Label className="text-[10px] font-black text-slate-500 uppercase">Identifiers (حفظ تلقائي)</Label>
+                      <Badge variant="outline" className="h-5 text-[8px] bg-green-50 text-green-600 border-green-200">Auto-Sync Enabled</Badge>
                     </div>
                     <div className="grid grid-cols-1 gap-3">
                       <div className="space-y-1">
                         <Label htmlFor="material" className="text-[9px] font-bold text-slate-400 uppercase">Material (0320)</Label>
-                        <Input id="material" dir="ltr" value={formData.materialNumber} onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} className="h-9 font-mono text-center text-xs" />
+                        <Input 
+                          id="material" 
+                          dir="ltr" 
+                          placeholder="مثال: 00123"
+                          value={formData.materialNumber} 
+                          onChange={(e) => setFormData({...formData, materialNumber: e.target.value})} 
+                          className="h-9 font-mono text-center text-xs border-slate-200 focus:border-primary" 
+                        />
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="crc" className="text-[9px] font-bold text-slate-400 uppercase">CRC Number (0320)</Label>
-                        <Input id="crc" dir="ltr" value={formData.crcNumber} onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} className="h-9 font-mono text-center text-xs" />
+                        <Input 
+                          id="crc" 
+                          dir="ltr" 
+                          placeholder="مثال: 456"
+                          value={formData.crcNumber} 
+                          onChange={(e) => setFormData({...formData, crcNumber: e.target.value})} 
+                          className="h-9 font-mono text-center text-xs border-slate-200 focus:border-primary" 
+                        />
                       </div>
                     </div>
                   </div>
@@ -476,7 +498,7 @@ function InspectionForm() {
                         <div className="space-y-6">
                           {['0491', '0493'].map((line) => (
                             <div key={line} className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start p-6 rounded-2xl border border-slate-50 hover:border-primary/20 hover:bg-slate-50/50 transition-all">
-                              {/* Left: Interactive Editor */}
+                              {/* Left: Interactive Editor (Modified) */}
                               <div className="space-y-4 order-2 md:order-1">
                                 <Badge className="bg-primary text-white font-black px-4 py-1">LINE [{line}] - RABATTEMENT</Badge>
                                 <div className="grid grid-cols-2 gap-4">
@@ -501,7 +523,7 @@ function InspectionForm() {
                                 </div>
                               </div>
                               
-                              {/* Right: Original View */}
+                              {/* Right: Original View (Original) */}
                               <div className="flex gap-4 justify-end opacity-40 grayscale hover:grayscale-0 transition-all pt-8 md:pt-10 order-1 md:order-2">
                                  <div className="w-32 text-center">
                                     <Label className="text-[10px] font-black text-slate-400 uppercase block mb-1">Orig. CRC</Label>
