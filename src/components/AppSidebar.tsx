@@ -36,7 +36,7 @@ export function AppSidebar() {
   const pathname = usePathname()
 
   return (
-    <Sidebar side="left" collapsible="icon" className="border-r border-sidebar-border shadow-lg">
+    <Sidebar side="right" collapsible="icon" className="border-l border-sidebar-border shadow-lg">
       <SidebarHeader className="p-4 flex flex-row items-center gap-2">
         <div className="bg-accent rounded-lg p-2 flex items-center justify-center">
           <Car className="h-6 w-6 text-sidebar-primary-foreground" />
@@ -60,11 +60,11 @@ export function AppSidebar() {
                     >
                       <LayoutDashboard className="h-5 w-5" />
                       <span className="font-black text-sm">إختر نوع الفحص الفني</span>
-                      <ChevronDown className="ml-auto h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
+                      <ChevronDown className="mr-auto h-4 w-4 transition-transform group-data-[state=open]/collapsible:rotate-180" />
                     </SidebarMenuButton>
                   </CollapsibleTrigger>
                   <CollapsibleContent>
-                    <SidebarMenuSub className="border-l-accent/20">
+                    <SidebarMenuSub className="border-r-accent/20 border-l-0 pr-4">
                       <SidebarMenuSubItem>
                         <SidebarMenuSubButton asChild isActive={pathname.includes("protocol=PL")}>
                           <Link href="/new-inspection?protocol=PL" className="flex items-center gap-2">

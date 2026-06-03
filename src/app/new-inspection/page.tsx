@@ -267,7 +267,7 @@ function InspectionForm() {
       <SidebarInset className="flex-1 overflow-auto w-full">
         <header className="flex h-16 items-center border-b px-6 bg-white shrink-0 sticky top-0 z-30 shadow-sm">
           <SidebarTrigger />
-          <div className="ml-4 flex-1 flex items-center justify-between">
+          <div className="mr-4 flex-1 flex items-center justify-between">
             <h1 className="text-xl font-black text-primary flex items-center gap-2">
               <Car className="h-6 w-6" />
               TECHNICAL INSPECTION FORGE
